@@ -1,7 +1,4 @@
-
-const API_BASE = import.meta.env.DEV 
-  ? 'http://localhost:8787' 
-  : 'https://api.top2000allertijden.nl';
+import { API_BASE } from './api';
 
 export interface YouTubeSearchResult {
   videoId: string;
