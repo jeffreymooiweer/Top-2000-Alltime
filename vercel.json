@@ -1,0 +1,55 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "server/data/all-time.json.gz"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/refresh",
+      "schedule": "0 4 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index?endpoint=:path*"
+    },
+    {
+      "source": "/data/:path*",
+      "destination": "/api/index?endpoint=data/:path*"
+    },
+    {
+      "source": "/export/:path*",
+      "destination": "/api/index?endpoint=export/:path*"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "/api/index?endpoint=auth/:path*"
+    },
+    {
+      "source": "/youtube/search",
+      "destination": "/api/index?endpoint=youtube/search"
+    },
+    {
+      "source": "/itunes",
+      "destination": "/api/index?endpoint=itunes"
+    },
+    {
+      "source": "/news",
+      "destination": "/api/index?endpoint=news"
+    },
+    {
+      "source": "/analyze",
+      "destination": "/api/index?endpoint=analyze"
+    }
+  ]
+}

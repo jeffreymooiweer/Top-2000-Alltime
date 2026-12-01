@@ -1,3 +1,4 @@
+import { API_BASE } from './api';
 
 export interface NewsItem {
   title: string;
@@ -9,7 +10,7 @@ export interface NewsItem {
 
 export const fetchNewsFeed = async (): Promise<NewsItem[]> => {
   try {
-    const response = await fetch('https://api.top2000allertijden.nl/news');
+    const response = await fetch(API_BASE + '/news');
     if (response.ok) {
       return await response.json();
     }

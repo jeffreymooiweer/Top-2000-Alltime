@@ -1,8 +1,8 @@
+import { API_BASE } from './api';
 import { SongData } from '../types';
 
 // Storage keys
 const STORAGE_PREFIX = 'top2000_streaming_';
-const API_BASE = 'https://api.top2000allertijden.nl';
 
 interface StreamingConfig {
   accessToken?: string;
@@ -32,7 +32,11 @@ const refreshSpotifyToken = async (): Promise<string> => {
     throw new Error('Geen refresh token beschikbaar');
   }
 
-  const response = await fetch(`${API_BASE}/auth/spotify/refresh?refresh_token=${config.refreshToken}`);
+  const response = await fetch(API_BASE + '/auth/spotify/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: config.refreshToken }),
+  });
 
   if (!response.ok) {
     throw new Error('Token refresh failed');
@@ -75,14 +79,6 @@ const searchSpotifyTrack = async (
   artist: string,
   title: string
 ): Promise<string | null> => {
-    // Simplified search strategy (let's keep the multiple queries logic if it was robust, 
-    // but the prompt implies we want to rely on the backend more? 
-    // Actually, creating the playlist still happens client-side directly to Spotify API 
-    // because we need the user's token. The Worker only handles Auth and Metadata/News.)
-    
-    // I will keep the robust search logic from before but strip it down slightly for readability if needed.
-    // Actually, I'll copy the previous robust logic back because it's good.
-
   const cleanString = (str: string) => str.trim().replace(/"/g, '\\"');
   const queries = [
     `artist:"${cleanString(artist)}" track:"${cleanString(title)}"`,
@@ -211,7 +207,11 @@ const refreshYouTubeToken = async (): Promise<string> => {
     throw new Error('Geen refresh token beschikbaar');
   }
 
-  const response = await fetch(`${API_BASE}/auth/youtube/refresh?refresh_token=${config.refreshToken}`);
+  const response = await fetch(API_BASE + '/auth/youtube/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: config.refreshToken }),
+  });
 
   if (!response.ok) {
     throw new Error('Token refresh failed');

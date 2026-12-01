@@ -1,18 +1,14 @@
 
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { SongData } from './types';
-import { prefetchMetadata } from './services/itunesService';
+import { API_BASE } from './services/api';
 import { exportToExcel, exportToPDF, exportForTransfer } from './services/exportService';
 import { decodeHtmlEntities } from './utils/textUtils';
 import {
-  handleSpotifyCallback,
   createSpotifyPlaylist,
   createYouTubePlaylist,
   isSpotifyAuthenticated,
   isYouTubeAuthenticated,
-  initiateSpotifyAuth,
-  initiateYouTubeAuth,
-  SpotifyPlaylistResult,
 } from './services/streamingService';
 import SongCard from './components/SongCard';
 import NewsFeed from './components/NewsFeed';
@@ -24,7 +20,7 @@ const Modal = lazy(() => import('./components/Modal'));
 
 import HowItWorksModal from './components/HowItWorksModal';
 
-// Calculation Logic moved to Worker
+// The API supplies scored and ranked songs.
 
 
 const BATCH_SIZE = 20;
@@ -61,7 +57,7 @@ const App: React.FC = () => {
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const observerTarget = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const spotifyCallbackProcessed = useRef(false);
+  const oauthError = useRef(new URLSearchParams(window.location.search).get("error"));
   const initialUrlProcessed = useRef(false);
   const abortController = useRef<AbortController | null>(null);
   
@@ -365,9 +361,8 @@ const App: React.FC = () => {
     if (loading) return;
 
     const hash = window.location.hash;
-    const searchParams = new URLSearchParams(window.location.search);
     
-    // Check for "callback" in hash (Worker redirects to /#callback&access_token=...)
+    // Check for "callback" in hash (The API redirects to /#callback&access_token=...)
     if (hash.includes('#callback') || hash.includes('access_token')) {
         const hashParams = new URLSearchParams(hash.replace('#callback&', '').replace('#', ''));
         const accessToken = hashParams.get('access_token');
@@ -375,7 +370,7 @@ const App: React.FC = () => {
         const expiresIn = hashParams.get('expires_in');
         const service = hashParams.get('service');
         
-        if (accessToken && service) {
+        if (accessToken && (service === 'spotify' || service === 'youtube')) {
              // Save tokens
              const storageKey = `top2000_streaming_${service}`;
              const config: any = {
@@ -420,13 +415,8 @@ const App: React.FC = () => {
                                 abortController.current?.signal
                              );
                         }
-                        
-                        if (result?.cancelled) {
-                            setIsCreatingPlaylist(false);
-                            return;
-                        }
 
-                        setPlaylistResult(result);
+ setPlaylistResult(result);
                     } catch (e: any) {
                         if (e.message !== 'Cancelled') {
                             alert(`Fout bij aanmaken playlist: ${e.message}`);
@@ -438,8 +428,9 @@ const App: React.FC = () => {
         }
     }
 
-    // Error handling from Worker redirect
-    const error = searchParams.get('error');
+    // Error handling from the authentication redirect
+    const error = oauthError.current;
+    oauthError.current = null;
     if (error) {
         alert(`Authenticatie fout: ${error}`);
         window.history.replaceState(null, '', window.location.pathname);
@@ -466,8 +457,6 @@ const App: React.FC = () => {
                 }));
                 setSongs(sanitizedSongs);
                 setLoading(false);
-                // Trigger background prefetch for top 50 only
-                prefetchMetadata(sanitizedSongs.slice(0, 50));
                 return;
             }
         }
@@ -478,8 +467,7 @@ const App: React.FC = () => {
       try {
         setLoadingStatus("Top 2000 data ophalen...");
         
-        const API_URL = import.meta.env.VITE_API_URL || 'https://api.top2000allertijden.nl';
-        const response = await fetch(`${API_URL}/data/all-time`);
+        const response = await fetch(`${API_BASE}/data/all-time`);
         
         if (!response.ok) {
             throw new Error(`API Error: ${response.status}`);
@@ -507,8 +495,6 @@ const App: React.FC = () => {
 
         setSongs(sanitizedSongs);
         setLoading(false);
-        // Trigger background prefetch for TOP 50 only
-        prefetchMetadata(sanitizedSongs.slice(0, 50));
       } catch (error) {
         console.error("Error initializing data:", error);
         setLoadingStatus("Fout bij het laden van data. Probeer de pagina te vernieuwen.");
@@ -604,9 +590,8 @@ const App: React.FC = () => {
 
   // Soundiiz / Playlist URL Logic
   const soundiizUrl = useMemo(() => {
-    const API_URL = import.meta.env.VITE_API_URL || 'https://api.top2000allertijden.nl';
     const yearLabel = selectedYear === 'all-time' ? 'all-time' : selectedYear;
-    return `${API_URL}/export/top2000-${yearLabel}.json`;
+    return new URL(`${API_BASE}/export/top2000-${yearLabel}.json`, window.location.origin).href;
   }, [selectedYear]);
 
   const handleCopySoundiizUrl = () => {
@@ -696,12 +681,7 @@ const App: React.FC = () => {
         );
       }
 
-      if (result?.cancelled) {
-        setIsCreatingPlaylist(false);
-        return;
-      }
-      
-      setPlaylistResult(result);
+ setPlaylistResult(result);
 
     } catch (error: any) {
       if (error.message !== 'Cancelled') {
@@ -770,8 +750,8 @@ const App: React.FC = () => {
                           <a href="https://github.com/jeffreymooiweer/Top-2000-Alltime" target="_blank" rel="noopener noreferrer" className="opacity-80 hover:opacity-100 transition" aria-label="Bekijk broncode op GitHub">
                               <img src={`${import.meta.env.BASE_URL}Image/GitHub-Emblem.png`} alt="GitHub" className="h-6 w-auto" width="24" height="24" />
                           </a>
-                          <a href="https://www.cloudflare.com/" target="_blank" rel="noopener noreferrer" className="opacity-80 hover:opacity-100 transition" aria-label="Gehost door Cloudflare">
-                              <img src={`${import.meta.env.BASE_URL}Image/Cloudflare_Logo.svg.png`} alt="Cloudflare" className="h-6 w-auto" width="24" height="24" />
+                          <a href="https://vercel.com/" target="_blank" rel="noopener noreferrer" className="opacity-80 hover:opacity-100 transition" aria-label="Gehost op Vercel">
+                              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-6 w-6"><path d="M12 3 24 21H0z" /></svg>
                           </a>
                        </div>
                        <p className="text-xs whitespace-nowrap">© 2025 Top 2000 Allertijden - <a href="https://mooiweer.me" target="_blank" rel="noopener noreferrer" className="hover:text-white underline decoration-white/30 hover:decoration-white transition">mooiweer.me</a></p>
@@ -929,7 +909,7 @@ const App: React.FC = () => {
                          
                          {/* Download Menu Dropdown */}
                          {isDownloadOpen && (
-                             <div ref={downloadDropdownRef} className="absolute top-full right-0 mt-2 w-64 bg-white rounded-lg shadow-xl overflow-hidden animate-fade-in-up origin-top-right ring-1 ring-black/5 z-60">
+                             <div ref={downloadDropdownRef} className="absolute top-full right-0 mt-2 w-64 bg-white rounded-lg shadow-xl overflow-hidden animate-fade-in-up origin-top-right ring-1 ring-black/5 z-[60]">
                                  <div className="px-3 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider border-b border-gray-100">
                                      Download als
                                  </div>

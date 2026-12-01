@@ -1,14 +1,15 @@
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { localApi } from './server/vite-api.js';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: '/', // Changed for custom domain top2000allertijden.nl
   server: {
     port: 3000,
     host: '0.0.0.0',
   },
-  plugins: [react()],
+  plugins: [react(), localApi({ ...loadEnv(mode, process.cwd(), ''), ...process.env })],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
@@ -33,4 +34,4 @@ export default defineConfig({
   optimizeDeps: {
     include: ['react', 'react-dom', 'recharts'],
   },
-});
+}));

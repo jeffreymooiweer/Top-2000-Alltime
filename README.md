@@ -18,7 +18,7 @@ De totale score van een nummer is de som van alle punten die het heeft behaald o
 ## ✨ Features
 
 - 📊 **Allertijden Lijst**: Automatische berekening van de Top 2000 Allertijden op basis van historische data
-- 📅 **Jaaroverzicht**: Bekijk de Top 2000 per jaar (1999-2024)
+- 📅 **Jaaroverzicht**: Bekijk de Top 2000 per jaar (vanaf 1999)
 - 🔍 **Zoekfunctie**: Zoek op artiest of titel
 - 📈 **Ranking Grafieken**: Visualiseer de historische noteringen van elk nummer
 - 🎵 **Audio Previews**: Luister naar 30-seconden previews via de iTunes API
@@ -32,7 +32,7 @@ De totale score van een nummer is de som van alle punten die het heeft behaald o
   - **PDF**: Genereer een professionele PDF met de Top 2000 lijst
 - 🎵 **Streaming Dienst Integratie**: Koppel je accounts en maak automatisch playlists aan:
   - **Spotify**: Koppel je Spotify account en maak direct een playlist aan in je account
-  - **Deezer**: Koppel je Deezer account en voeg nummers toe aan een nieuwe playlist
+  - **Deezer, Tidal en Apple Music**: Open de gepubliceerde afspeellijst
   - **YouTube Music**: Koppel je Google account en maak een YouTube Music playlist aan
 
 ## 🚀 Technologie Stack
@@ -45,9 +45,8 @@ De totale score van een nummer is de som van alle punten die het heeft behaald o
 - **xlsx** - Excel bestandsgeneratie
 - **jspdf** - PDF generatie
 - **OAuth 2.0** - Authenticatie voor streamingdiensten
-- **PKCE** - Veilige client-side OAuth flow
+- **Vercel Functions en Runtime Cache** - API, dagelijkse verversing en gedeelde metadata
 - **Spotify Web API** - Spotify integratie
-- **Deezer API** - Deezer integratie
 - **YouTube Data API v3** - YouTube Music integratie
 
 ## 📁 Project Structuur
@@ -61,6 +60,8 @@ top-2000-allertijden/
 │   ├── SongCard.tsx
 │   ├── SongChart.tsx
 │   └── StreamingSetupModal.tsx
+├── api/                 # Vercel Function
+├── server/              # Ranglijst, media, OAuth en reservekopie
 ├── services/            # API services en data logica
 │   ├── exportService.ts
 │   ├── geminiService.ts
@@ -77,49 +78,38 @@ top-2000-allertijden/
 └── package.json         # Dependencies en scripts
 ```
 
-## 🔧 Configuratie
+## Lokaal ontwikkelen en publiceren
 
-### Base Path voor GitHub Pages
+Met Node.js 22 of 24 draaien de website en de API op dezelfde oorsprong.
 
-De applicatie is geconfigureerd voor GitHub Pages deployment. De base path staat ingesteld in `vite.config.ts`:
-
-```typescript
-base: '/Top-2000-Alltime/'
+```bash
+npm ci
+npm run dev
 ```
 
-Pas dit aan naar je eigen repository naam indien nodig.
+`npm run build` bouwt de website. `npm run preview` start de gebouwde frontend met dezelfde lokale API. `npm test` test de routes en `npm run typecheck` controleert de frontendtypen.
 
-### Streaming Dienst Setup
+Importeer deze repository als een Vite-project in Vercel met de repositoryroot als projectmap. Vercel bouwt `dist` en publiceert `api/index.js` als Node.js Function. Koppel `top2000allertijden.nl` en `api.top2000allertijden.nl` aan dit project. De frontend gebruikt relatieve `/api`-routes. Oude rechtstreekse adressen voor de ranglijst, playlistimports en OAuth blijven beschikbaar via de rewrites in `vercel.json`.
 
-Om de streamingdienst integratie te gebruiken, moet je eerst een OAuth app aanmaken bij elke dienst:
+### Omgevingsvariabelen
 
-#### Spotify Setup
-1. Ga naar [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-2. Maak een nieuwe app aan
-3. Voeg deze redirect URI toe: `https://top2000allertijden.nl/#spotify-callback`
-4. Kopieer je Client ID
-5. Voer de Client ID in via de setup modal in de applicatie
+Vul de sleutels in bij **Settings → Environment Variables** van het project. Na het wijzigen van de productievariabelen is een nieuwe deployment nodig. Lokaal kan dit in `.env.local`.
 
-#### Deezer Setup
-1. Ga naar [Deezer Developer Portal](https://developers.deezer.com/myapps)
-2. Maak een nieuwe applicatie aan
-3. Voeg deze redirect URI toe: `https://top2000allertijden.nl/#deezer-callback`
-4. Kopieer je Application ID
-5. Voer de Application ID in via de setup modal in de applicatie
+| Variabele | Functie |
+|---|---|
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Persoonlijke Spotify-playlists |
+| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Persoonlijke YouTube-playlists |
+| `YOUTUBE_API_KEY` | Video zoeken in het Top 2000 a gogo-archief |
+| `GROQ_API_KEY` | Nederlandstalige muziektrivia |
+| `CRON_SECRET` | Beveiligt de dagelijkse ranglijstverversing. Gebruik een willekeurige geheime waarde. |
 
-#### YouTube Music Setup
-1. Ga naar [Google Cloud Console](https://console.cloud.google.com/)
-2. Maak een nieuw project aan of selecteer een bestaand project
-3. Schakel YouTube Data API v3 in
-4. Maak OAuth 2.0 credentials aan (Web application)
-5. Voeg deze redirect URI toe: `https://top2000allertijden.nl` (ZONDER hashtag!)
-6. Kopieer je Client ID
-7. Voer de Client ID in via de setup modal in de applicatie
+De geregistreerde productiecallbacks zijn `https://api.top2000allertijden.nl/auth/spotify/callback` en `https://api.top2000allertijden.nl/auth/youtube/callback`. Voor een andere installatie kan `REDIRECT_URI` het basisadres van de API bepalen en `FRONTEND_URL` het terugkeeradres van de website. Gebruik voor tests eigen providerregistraties en de bijbehorende callbackadressen.
 
-**Belangrijk**: 
-- Google accepteert GEEN hashtag (#) in redirect URIs
-- Gebruik de exacte URL die in de setup modal wordt getoond (zonder hashtag)
-- De callback wordt automatisch afgehandeld via query parameters
+### Gegevens en cache
+
+Vercel Cron roept dagelijks omstreeks 04.00 UTC `/api/cron/refresh` aan. De API verzamelt de Wikipedia-tabel, berekent de ranglijst en bewaart de gecomprimeerde momentopname in de regionale Vercel Runtime Cache. Bij een storing gebruikt de API de nog beschikbare vorige berekening of de meegeleverde ranglijst in `server/data/all-time.json.gz`. Deze basisversie bevat 4.925 nummers uit de edities 1999–2025. De bron is de [historische Wikipedia-lijst](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s).
+
+De website haalt iTunes-links op zodra een nummer in beeld komt. Apple serveert de afbeeldingen en audio. Gedeelde metadata gebruikt de Runtime Cache en de Vercel CDN. Bij een Apple-storing op de server kan de browser zelf zoeken. De browser bewaart een begrensde lokale cache.
 
 ## 📊 Data Bronnen
 
@@ -127,7 +117,6 @@ Om de streamingdienst integratie te gebruiken, moet je eerst een OAuth app aanma
 - **iTunes API**: Album covers en audio previews
 - **RSS Feed**: Nieuws over de Top 2000
 - **Spotify Web API**: Playlist creatie en track zoeken
-- **Deezer API**: Playlist creatie en track zoeken
 - **YouTube Data API v3**: Playlist creatie en video zoeken
 
 ## 🎯 Berekening Allertijden
@@ -197,65 +186,9 @@ Exporteer de volledige lijst naar een Excel bestand (.xlsx) met alle relevante i
 ### PDF Export
 Genereer een professioneel PDF document met de Top 2000 lijst in landscape formaat, geschikt voor printen of delen.
 
-### Streaming Dienst Integratie
+### Afspeellijsten
 
-De applicatie ondersteunt directe integratie met populaire streamingdiensten. Je kunt je account koppelen en automatisch playlists aanmaken zonder handmatig werk.
-
-#### Spotify Integratie
-1. Klik op "Spotify" in de download dropdown
-2. Volg de setup instructies om je Spotify Client ID in te voeren
-3. Voeg de redirect URI toe aan je Spotify App in de [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-4. Koppel je account via OAuth
-5. Maak automatisch een playlist aan met alle nummers uit de lijst
-
-**Features:**
-- Automatische track zoekfunctie
-- Maximaal 100 tracks per batch
-- Playlist wordt direct aangemaakt in je Spotify account
-- Link naar de aangemaakte playlist
-
-#### Deezer Integratie
-1. Klik op "Deezer" in de download dropdown
-2. Volg de setup instructies om je Deezer Application ID in te voeren
-3. Voeg de redirect URI toe aan je Deezer App in de [Deezer Developer Portal](https://developers.deezer.com/myapps)
-4. Koppel je account via OAuth
-5. Maak automatisch een playlist aan met alle nummers uit de lijst
-
-**Features:**
-- Automatische track zoekfunctie
-- Maximaal 200 tracks
-- Playlist wordt direct aangemaakt in je Deezer account
-- Link naar de aangemaakte playlist
-
-#### YouTube Music Integratie
-1. Klik op "YouTube Music" in de download dropdown
-2. Volg de setup instructies om je Google Client ID in te voeren
-3. Maak een OAuth Client ID aan in [Google Cloud Console](https://console.cloud.google.com/)
-4. Zorg dat YouTube Data API v3 is ingeschakeld
-5. Voeg de redirect URI toe aan je OAuth Client
-6. Koppel je account via OAuth
-7. Maak automatisch een playlist aan met alle nummers uit de lijst
-
-**Features:**
-- Automatische video zoekfunctie
-- Maximaal 50 tracks per keer (vanwege API rate limits)
-- Playlist wordt direct aangemaakt in je YouTube account
-- Link naar de aangemaakte playlist
-
-#### Beveiliging
-- **PKCE (Proof Key for Code Exchange)**: Veilige OAuth flow zonder backend
-- **Client-side authenticatie**: Geen server nodig voor OAuth flows
-- **Token refresh**: Automatische token vernieuwing voor langdurige sessies
-- **Lokale opslag**: Tokens worden veilig opgeslagen in browser localStorage
-
-#### Setup Instructies
-Elke streamingdienst heeft een eigen setup modal met:
-- Stap-voor-stap instructies
-- Automatisch gegenereerde redirect URI
-- Link naar de developer portal
-- Duidelijke uitleg over het verkrijgen van Client ID's
-
-De export functies werken met de actieve filter (jaar selectie en zoekopdracht), zodat je alleen de nummers exporteert die je wilt.
+Spotify en YouTube Music kunnen een persoonlijke afspeellijst aanmaken met de actieve selectie. De OAuth-uitwisseling loopt via de Vercel Function. CSV, Excel en PDF bevatten de geselecteerde nummers. De publieke Soundiiz-URL bevat alle nummers van het gekozen jaar of de hele allertijdenlijst en ondersteunt JSON en XSPF.
 
 ## 🌐 Browser Ondersteuning
 

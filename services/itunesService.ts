@@ -1,141 +1,86 @@
+import { API_BASE } from './api';
 
-interface MetadataCacheEntry {
-    coverUrl: string | null;
-    previewUrl: string | null;
+interface Metadata {
+  coverUrl: string | null;
+  previewUrl: string | null;
 }
 
-const memoryCache: Map<string, MetadataCacheEntry> = new Map();
-const pendingRequests = new Map<string, Promise<{ coverUrl: string | null; previewUrl: string | null }>>();
+type Entry = { value: Metadata; expires: number };
+const storedKey = 'top2000_itunes_v1';
+const empty: Metadata = { coverUrl: null, previewUrl: null };
+const week = 7 * 86400000;
+const misses = 3600000;
+const pending = new Map<string, Promise<Metadata>>();
 
-// Helper for JSONP requests to bypass CORS
-const fetchJsonp = (url: string): Promise<any> => {
-    return new Promise((resolve, reject) => {
-        const callbackName = 'itunes_callback_' + Math.random().toString(36).substr(2, 9);
-        const script = document.createElement('script');
-        
-        // Timeout handling
-        const timeoutId = setTimeout(() => {
-            cleanup();
-            reject(new Error('JSONP timeout'));
-        }, 5000);
+function restore(): Map<string, Entry> {
+  try {
+    const rows: [string, Entry][] = JSON.parse(localStorage.getItem(storedKey) || '[]');
+    return new Map(rows.filter(([, entry]) => entry?.value && entry.expires > Date.now()));
+  } catch { return new Map(); }
+}
 
-        const cleanup = () => {
-             // @ts-ignore
-             delete window[callbackName];
-             if (document.body.contains(script)) {
-                 document.body.removeChild(script);
-             }
-             clearTimeout(timeoutId);
-        };
+const cache = restore();
 
-        // @ts-ignore
-        window[callbackName] = (data: any) => {
-            cleanup();
-            resolve(data);
-        };
+function remember(key: string, value: Metadata, ttl: number) {
+  cache.delete(key);
+  cache.set(key, { value, expires: Date.now() + ttl });
+  while (cache.size > 200) cache.delete(cache.keys().next().value!);
+  try { localStorage.setItem(storedKey, JSON.stringify([...cache])); } catch { /* Browser storage is optional. */ }
+}
 
-        script.src = `${url}&callback=${callbackName}`;
-        script.onerror = () => {
-            cleanup();
-            reject(new Error('JSONP script load error'));
-        };
-
-        document.body.appendChild(script);
-    });
-};
-
-export const fetchSongMetadata = async (artist: string, title: string): Promise<{ coverUrl: string | null; previewUrl: string | null }> => {
-  const cacheKey = `${artist}|${title}`.toLowerCase();
-  
-  if (memoryCache.has(cacheKey)) {
-      return memoryCache.get(cacheKey)!;
-  }
-
-  if (pendingRequests.has(cacheKey)) {
-      return pendingRequests.get(cacheKey)!;
-  }
-
-  const processPromise = (async () => {
-      let data: { coverUrl: string | null; previewUrl: string | null } = { coverUrl: null, previewUrl: null };
-
-      // 1. Try Worker Cache
-      try {
-          const response = await fetch(`https://api.top2000allertijden.nl/itunes?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
-          if (response.ok) {
-              data = await response.json();
-              return data;
-          }
-      } catch (e) {
-          console.warn("Worker cache check failed", e);
-      }
-
-      // 2. Fetch from iTunes Client-side (Fallback)
-      try {
-          const clean = (str: string) => str.toLowerCase().replace(/[^\w\s]/g, '').trim();
-          const queries = [
-            `${artist} ${title}`,
-            `${clean(artist)} ${clean(title)}`,
-            `${title} ${artist}`,
-            title
-          ];
-
-          for (const q of queries) {
-              // Try JSONP for iTunes as it supports it and avoids CORS issues
-              const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=1&country=NL`;
-              
-              try {
-                  const json = await fetchJsonp(url);
-                  
-                  if (json.results && json.results.length > 0) {
-                      const track = json.results[0];
-                      data = {
-                          coverUrl: track.artworkUrl100 ? track.artworkUrl100.replace('100x100', '600x600') : null,
-                          previewUrl: track.previewUrl
-                      };
-
-                      // 3. Cache result in Worker
-                      // Fire and forget - don't block return
-                      fetch('https://api.top2000allertijden.nl/itunes', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                              artist,
-                              title,
-                              coverUrl: data.coverUrl,
-                              previewUrl: data.previewUrl
-                          })
-                      }).catch(err => console.error("Failed to cache in worker", err));
-
-                      break;
-                  }
-              } catch (innerErr) {
-                  // Fallback to fetch if JSONP fails (unlikely for iTunes, but good safety)
-                   // console.warn("JSONP failed, trying fetch", innerErr);
-                   // If JSONP fails, normal fetch will likely fail too due to CORS, but let's leave it as is.
-              }
-          }
-      } catch (e) {
-          console.error("iTunes client fetch failed", e);
-      }
-      
-      return data;
-  })();
-
-  processPromise.then(result => {
-      memoryCache.set(cacheKey, result);
-      pendingRequests.delete(cacheKey);
+function searchApple(term: string): Promise<{ results: { artworkUrl100?: string; previewUrl?: string }[] }> {
+  return new Promise((resolve, reject) => {
+    const name = 'top2000Apple' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    const callbacks = window as unknown as Record<string, (data: Parameters<typeof resolve>[0]) => void>;
+    const cleanup = () => { delete callbacks[name]; script.remove(); clearTimeout(timer); };
+    const fail = () => { cleanup(); reject(new Error('Apple search unavailable')); };
+    const timer = setTimeout(fail, 5000);
+    callbacks[name] = result => { cleanup(); resolve(result); };
+    script.onerror = fail;
+    const params = new URLSearchParams({ term, media: 'music', entity: 'song', limit: '1', country: 'NL', callback: name });
+    script.src = 'https://itunes.apple.com/search?' + params;
+    document.body.appendChild(script);
   });
+}
 
-  pendingRequests.set(cacheKey, processPromise);
-  return processPromise;
-};
+async function load(artist: string, title: string, key: string): Promise<Metadata> {
+  try {
+    const response = await fetch(API_BASE + '/itunes?' + new URLSearchParams({ artist, title }));
+    if (response.ok) {
+      const value: Metadata = await response.json();
+      remember(key, value, week);
+      return value;
+    }
+  } catch { /* Apple is also reachable directly from the browser. */ }
 
-export const prefetchMetadata = (songs: {artist: string, title: string}[]) => {
-    if (!songs || songs.length === 0) return;
-    songs.forEach((s, index) => {
-        // Simple stagger
-        setTimeout(() => {
-            fetchSongMetadata(s.artist, s.title);
-        }, index * 50);
-    });
-};
+  const clean = (text: string) => text.toLowerCase().replace(/[^\w\s]/g, '').trim();
+  const terms = new Set([artist + ' ' + title, clean(artist) + ' ' + clean(title), title + ' ' + artist, title]);
+  let complete = true;
+  for (const term of terms) {
+    try {
+      const track = (await searchApple(term)).results[0];
+      if (!track?.artworkUrl100 && !track?.previewUrl) continue;
+      const value = { coverUrl: track.artworkUrl100?.replace('100x100', '600x600') ?? null, previewUrl: track.previewUrl ?? null };
+      remember(key, value, week);
+      void fetch(API_BASE + '/itunes', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artist, title, ...value }),
+      }).catch(() => undefined);
+      return value;
+    } catch { complete = false; }
+  }
+  remember(key, empty, complete ? misses : 60000);
+  return empty;
+}
+
+export function fetchSongMetadata(artist: string, title: string): Promise<Metadata> {
+  const key = JSON.stringify([artist.trim().toLowerCase(), title.trim().toLowerCase()]);
+  const known = cache.get(key);
+  if (known && known.expires > Date.now()) return Promise.resolve(known.value);
+  const existing = pending.get(key);
+  if (existing) return existing;
+  const job = load(artist, title, key).finally(() => pending.delete(key));
+  pending.set(key, job);
+  return job;
+}
