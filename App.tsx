@@ -896,7 +896,7 @@ const App: React.FC = () => {
                      <h2 className="text-white text-3xl font-bold brand-font leading-none uppercase drop-shadow-md">
                          NPO Radio 2<br/>Top 2000
                      </h2>
-                     <div className="flex gap-2 relative z-30">
+                     <div className={`flex gap-2 relative ${isDownloadOpen || isShareOpen ? 'z-[45]' : 'z-30'}`}>
                          {/* Download Button */}
                          <button 
                             ref={downloadButtonRef}
