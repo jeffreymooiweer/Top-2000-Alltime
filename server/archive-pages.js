@@ -1,3 +1,4 @@
+import { coverThumbnail } from '../utils/imageSizes.js';
 import { artistPath, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
 import { pageSize } from './archive-index.js';
 import { escape, format, link, musicTable, official, pager, songLink, table, wiki, yearLink } from './archive-html.js';
@@ -144,7 +145,11 @@ export function songPage(index, song, media) {
   const recording = { '@type':'MusicRecording', name:song.title, url:siteOrigin+songPath(song), byArtist:{ '@id':siteOrigin+artist.path+'#artiest', name:song.artist, url:siteOrigin+artist.path } };
   const action = '/?weergave=interactief&song='+encodeURIComponent(song.id);
   let mediaMarkup = '';
-  if (media?.[1]) mediaMarkup += `<img src="${escape(media[1])}" alt="Hoes bij ${escape(song.title)}" width="104" height="104" decoding="async">`;
+  if (media?.[1]) {
+    const original = media[1], thumbnail = coverThumbnail(original, 208);
+    const fallback = thumbnail === original ? '' : ` data-original="${escape(original)}" onerror="this.onerror=null;this.src=this.dataset.original"`;
+    mediaMarkup += `<img src="${escape(thumbnail)}"${fallback} alt="Hoes bij ${escape(song.title)}" width="104" height="104" decoding="async">`;
+  }
   if (media?.[2]) mediaMarkup += `<audio controls preload="none" aria-label="Fragment van ${escape(song.title)}" src="${escape(media[2])}"></audio>`;
   return { heading, title:`${song.title} van ${song.artist} in de Top 2000 | Posities per jaar`, description, crumbs:[artistHub,[artist.path,artist.name]], entity:recording,
     body:intro(historyText) + `<dl class="facts"><div><dt>Allertijdenpositie</dt><dd>${link(pagePath('/allertijden',Math.ceil(position/pageSize)),format(position))}</dd></div><div><dt>Totaalscore</dt><dd>${format(song.totalScore)}</dd></div><div><dt>Edities</dt><dd>${history.length}</dd></div>${song.releaseYear>0?'<div><dt>Uitgebracht</dt><dd>'+escape(song.releaseYear)+'</dd></div>':''}</dl>`+

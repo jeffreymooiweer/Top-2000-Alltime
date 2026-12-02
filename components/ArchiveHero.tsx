@@ -4,9 +4,10 @@ import { yearPath } from '../utils/archivePaths.js';
 interface ArchiveHeroProps {
   featuredYear: number;
   decoration: string;
+  mobileLogo: string;
 }
 
-export default function ArchiveHero({ featuredYear, decoration }: ArchiveHeroProps) {
+export default function ArchiveHero({ featuredYear, decoration, mobileLogo }: ArchiveHeroProps) {
   return (
     <>
             <div id="archive-intro"
@@ -18,7 +19,9 @@ export default function ArchiveHero({ featuredYear, decoration }: ArchiveHeroPro
                  <div aria-hidden="true" className="absolute inset-0 pointer-events-none" dangerouslySetInnerHTML={{ __html: decoration }} />
 
                  <div className="relative z-10 max-w-xl">
-                        <img
+                        <picture className="contents">
+                          <source media="(max-width: 767px)" type="image/avif" srcSet={mobileLogo} />
+                          <img
                             src="/Image/top2000-hero.webp"
                             alt="NPO Radio 2 Top 2000"
                             className="max-w-[240px] md:max-w-[350px] -my-12 mb-2 drop-shadow-2xl"
@@ -26,7 +29,8 @@ export default function ArchiveHero({ featuredYear, decoration }: ArchiveHeroPro
                             fetchPriority="high"
                             width="350"
                             height="418"
-                        />
+                          />
+                        </picture>
 
                          <h1 className="text-3xl md:text-5xl font-bold text-white mb-2 brand-font leading-tight drop-shadow-md">Top 2000 Allertijden</h1>
                          <p className="text-white mb-5">Zoek je favoriete plaat in de jaarlijsten van NPO Radio 2, vergelijk de noteringen vanaf 1999 en bekijk de ranglijst aller tijden.</p>
