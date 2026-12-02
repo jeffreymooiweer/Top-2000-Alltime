@@ -91,7 +91,7 @@ export async function handleAnalyze(artist, title, env, corsHeaders) {
   }
 
   const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-  const GROQ_MODEL = "llama-3.1-8b-instant";
+  const GROQ_MODEL = "openai/gpt-oss-20b";
 
   const prompt =
     `Schrijf in het Nederlands een korte, enthousiaste uitleg (max 80 woorden) ` +
@@ -120,7 +120,9 @@ export async function handleAnalyze(artist, title, env, corsHeaders) {
           },
         ],
         temperature: 0.8,
-        max_tokens: 150,
+        reasoning_effort: "low",
+        include_reasoning: false,
+        max_completion_tokens: 512,
       }),
     });
 
@@ -129,9 +131,11 @@ export async function handleAnalyze(artist, title, env, corsHeaders) {
     }
 
     const data = await response.json();
-    const text =
-      data?.choices?.[0]?.message?.content?.trim() ??
-      "";
+    const choice = data.choices?.[0];
+    const text = choice?.message?.content?.trim();
+    if (!text || choice.finish_reason === "length") {
+      throw new Error("Groq returned an incomplete song explanation");
+    }
 
     return new Response(JSON.stringify({ text }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
