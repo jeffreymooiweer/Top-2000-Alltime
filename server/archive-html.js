@@ -10,7 +10,7 @@ export const official = 'https://www.nporadio2.nl/top2000';
 export const wiki = "https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s";
 
 export function navigation(featured) {
-  return `<nav class="archive-nav" aria-label="Top 2000 archief">${yearLink(featured)}${link('/jaarlijsten','Jaarlijsten')}${link('/allertijden','Allertijden')}${link('/artiesten','Artiesten')}${link('/statistieken','Records')}</nav>`;
+  return `<nav class="archive-nav" aria-label="Top 2000 archief">${yearLink(featured)}${link('/jaarlijsten','Jaarlijsten')}${link('/allertijden','Allertijden')}${link('/artiesten','Artiesten')}${link('/statistieken','Records')}${link('/zoeken','Zoeken')}</nav>`;
 }
 
 export function header(featured) {
@@ -71,5 +71,5 @@ export function homeSnapshot(index, hero) {
 }
 
 export function homepageHead() {
-  return meta('/',homeTitle,homeDescription) + jsonScript({ '@context':'https://schema.org', '@type':'WebSite', name:'Top 2000 Allertijden', url:siteOrigin+'/', inLanguage:'nl', description:homeDescription, author:{ '@type':'Person', name:'Jeffrey Mooiweer' } });
+  return meta('/',homeTitle,homeDescription) + jsonScript({ '@context':'https://schema.org', '@type':'WebSite', name:'Top 2000 Allertijden', alternateName:'Top2000 Allertijden', url:siteOrigin+'/', inLanguage:'nl', description:homeDescription, author:{ '@type':'Person', name:'Jeffrey Mooiweer' } });
 }

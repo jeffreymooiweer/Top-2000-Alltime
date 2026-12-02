@@ -31,6 +31,34 @@ export function editionCalendar(index) {
       ]) + `<p>Bronnen: ${link(faq,'Veelgestelde vragen van NPO Radio 2')} en ${link(official,'de officiële Top 2000-site')}.</p><h2>Wie won de afgelopen drie edities?</h2>` + leaderTable(index,index.years.slice(0,3)) };
 }
 
+function editionChanges(index, year, chart) {
+  const prior = String(Number(year) - 1);
+  if (!index.editions.has(prior)) return '';
+  const returning = chart.filter(song => song.rankings[prior] > 0 && song.rankings[prior] <= 2000);
+  const movement = song => song.rankings[prior] - song.rankings[year];
+  returning.sort((a,b) => movement(b) - movement(a));
+  const rows = [];
+  function addMovement(label, difference) {
+    for (const song of returning.filter(item => movement(item) === difference)) {
+      rows.push([label, songLink(song), link(artistPath(song.artist),song.artist),
+        format(song.rankings[prior]) + ' → ' + format(song.rankings[year])]);
+    }
+  }
+  if (returning.length) {
+    if (movement(returning[0]) > 0) addMovement('Grootste stijger', movement(returning[0]));
+    if (movement(returning.at(-1)) < 0) addMovement('Grootste daler', movement(returning.at(-1)));
+  }
+  const entrant = chart.find(song => !song.rankings[prior] || song.rankings[prior] > 2000);
+  if (entrant) {
+    const earlier = index.years.filter(y => y < prior).some(y => entrant.rankings[y] > 0 && entrant.rankings[y] <= 2000);
+    rows.push([earlier ? 'Hoogste binnenkomer (terugkeer)' : 'Hoogste binnenkomer (debuut)', songLink(entrant),
+      link(artistPath(entrant.artist),entrant.artist), '— → ' + format(entrant.rankings[year])]);
+  }
+  return rows.length ? '<h2>Stijgers, dalers en binnenkomers in ' + year + '</h2><p>Vergeleken met de ' +
+    yearLink(prior) + '. Bij een gedeeld record zie je alle betrokken platen.</p>' +
+    table(['Wat viel op?','Nummer','Artiest','Van → naar'],rows) : '';
+}
+
 export function ranking(index, year, page) {
   const songs = year ? index.editions.get(year) : index.rows;
   if (!songs || page < 1 || page > Math.ceil(songs.length/pageSize)) return;
@@ -52,7 +80,11 @@ export function ranking(index, year, page) {
     detail = `${songLink(songs[0])} van ${escape(songs[0].artist)} leidt met ${format(songs[0].totalScore)} punten. De ranglijst telt de punten van elke editie bij elkaar op. ${link('/over-de-lijst','Zo werkt de puntentelling')}.`;
   }
   const adjacent = year && page === 1 ? index.years.filter(y => Math.abs(Number(y)-Number(year)) === 1).map(yearLink) : [];
-  return { heading, description, crumbs, body:intro(detail) + `<p>${range[0].toUpperCase()+range.slice(1)} van ${format(songs.length)}.</p>` +
+  const changes = year && page === 1 ? editionChanges(index,year,songs) : '';
+  const interactive = year ? '/?weergave=interactief&year=' + year : '/#ranglijst';
+  const actions = `<p class="links">${link(interactive,'Doorzoek de lijst en maak een afspeellijst')} ${link('/export/top2000-'+(year || 'all-time')+'.xspf','Download als XSPF')}</p>`;
+  return { heading, description, crumbs, body:intro(detail) + actions + changes +
+    `<h2>${range[0].toUpperCase()+range.slice(1)} van ${format(songs.length)}</h2>` +
     musicTable(slice,year) + pager(base,page,songs.length) + (adjacent.length ? '<p class="links">Aangrenzende edities: '+adjacent.join(' ')+'</p>' : '') };
 }
 

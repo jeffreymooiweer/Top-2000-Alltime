@@ -42,6 +42,10 @@ test('direct links give real chart data, canonicals, breadcrumbs and navigation 
   }
   const last = await (await fetchPage('/top-2000/2025/pagina/20')).text();
   assert.ok(last.includes(songPath(archive.editions.get('2025').at(-1))));
+  const edition = await (await fetchPage('/top-2000/2025')).text();
+  assert.match(edition,/Stijgers, dalers en binnenkomers in 2025/);
+  assert.match(edition,/Hoogste binnenkomer \(debuut\)|Hoogste binnenkomer \(terugkeer\)/);
+  assert.match(edition,/weergave=interactief&amp;year=2025/);
   const upcoming = await (await fetchPage('/top-2000/2026')).text();
   if (!archive.editions.has('2026')) {
     assert.match(upcoming,/14 december/);
