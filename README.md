@@ -109,7 +109,9 @@ De geregistreerde productiecallbacks zijn `https://api.top2000allertijden.nl/aut
 
 Vercel Cron roept dagelijks omstreeks 04.00 UTC `/api/cron/refresh` aan. De API verzamelt de Wikipedia-tabel, berekent de ranglijst en bewaart de gecomprimeerde momentopname in de regionale Vercel Runtime Cache. Bij een storing gebruikt de API de nog beschikbare vorige berekening of de meegeleverde ranglijst in `server/data/all-time.json.gz`. Deze basisversie bevat 4.925 nummers uit de edities 1999–2025. De bron is de [historische Wikipedia-lijst](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s).
 
-De website laadt de hoes en het audiofragment zodra een nummer in beeld komt. Vercel levert vooraf opgezochte iTunes-links uit de meegeleverde cache. Voor overige nummers zoekt de API op artiest en titel en bewaart de uitkomst. Apple levert de afbeeldingen en audio. Na een tijdelijke storing probeert de site het opnieuw zolang het nummer in beeld is. Met `node scripts/prime-itunes.mjs --from 500 --to 550` kun je de meegeleverde cache voor die posities bijwerken.
+De website krijgt de links naar de hoezen en luisterfragmenten van de eerste twintig nummers met de ranglijst mee. Voor de overige nummers levert Vercel vooraf opgebouwde bestanden per honderd nummers. Ook als een fragment ontbreekt, staat dat al in de cache. Bezoekers kunnen daardoor meteen door de lijst springen. De browser laadt alleen de zichtbare hoezen en streamt een fragment zodra iemand op afspelen drukt.
+
+De dagelijkse Vercel-taak verwerkt nieuwe noteringen, vult ontbrekende media aan en vernieuwt bestaande links op de achtergrond. De bij de release meegeleverde cache blijft beschikbaar bij een storing. Met `node scripts/prime-itunes.mjs` bouw je de volledige mediacache opnieuw op. `--from 500 --to 550` beperkt dit tot de opgegeven posities. De npm-build publiceert de bijbehorende mediabestanden. [Top 2000-archief van NPO Radio 2](https://www.nporadio2.nl/top2000/statistieken)
 
 ## 📊 Data Bronnen
 

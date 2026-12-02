@@ -1,6 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { handleAuth } from './auth.js';
 import { getCatalog, refreshCatalog } from './catalog.js';
+import { refreshMedia } from './refresh-media.js';
+import { catalogWithMedia, publicMedia } from './media-index.js';
 import { acceptMetadata, getMetadata } from './itunes.js';
 import { handleNews, handleAnalyze, handleYouTubeSearch } from './media.js';
 import { exportPlaylist } from './playlists.js';
@@ -55,13 +57,22 @@ export async function handleRequest(request, env = process.env) {
     if (request.method !== 'GET') return methodNotAllowed('GET, HEAD');
     if (path === '/cron/refresh' || (['/data/all-time','/data/top2000'].includes(path) && url.searchParams.get('force') === 'true')) {
       if (!authorizeRefresh(request, env)) return cacheResponse(new Response('Unauthorized', { status: 401 }));
-      const snapshot = await refreshCatalog();
-      if (path !== '/cron/refresh') return cacheResponse(Response.json(snapshot.songs));
-      return cacheResponse(Response.json({ count: snapshot.songs.length, updatedAt: snapshot.updatedAt, saved: snapshot.saved }, { status: snapshot.saved ? 200 : 503 }));
+      if (path !== '/cron/refresh') return cacheResponse(Response.json((await refreshCatalog()).songs));
+      const deadline = Date.now() + 52000;
+      let rankings;
+      try { rankings = await refreshCatalog(); }
+      catch { rankings = await getCatalog(); }
+      const media = await refreshMedia(rankings.songs, deadline);
+      const saved = Boolean(rankings.saved && media.saved);
+      return cacheResponse(Response.json({ count: rankings.songs.length, updatedAt: rankings.updatedAt, saved, media }, { status: saved ? 200 : 503 }));
+    }
+    if (path === '/data/media') {
+      return cacheResponse(Response.json(await publicMedia(url.searchParams.get('changes') === '1')), 900, 300);
     }
     if (path === '/data/all-time' || path === '/data/top2000') {
       const snapshot = await getCatalog();
-      return cacheResponse(Response.json(snapshot.songs, { headers: { 'X-Catalog-Source': snapshot.source } }), snapshot.source === 'wikipedia' || snapshot.source === 'cache' ? 3600 : 300);
+      const songs = url.searchParams.get('media') === '1' ? await catalogWithMedia(snapshot.songs) : snapshot.songs;
+      return cacheResponse(Response.json(songs, { headers: { 'X-Catalog-Source': snapshot.source } }), 900, 300);
     }
     const file = path.match(/^\/export\/top2000-(all-time|Allertijden|\d{4})\.(json|xspf)$/);
     if (file || path === '/export/soundiiz') {

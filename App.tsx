@@ -24,8 +24,8 @@ import HowItWorksModal from './components/HowItWorksModal';
 
 
 const BATCH_SIZE = 20;
-const CACHE_KEY = 'top2000_data_v3'; // Version bump for partial data fix
-const CACHE_TIME_KEY = 'top2000_timestamp_v3';
+const CACHE_KEY = 'top2000_data_media_v1';
+const CACHE_TIME_KEY = 'top2000_timestamp_media_v1';
 const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 
 const App: React.FC = () => {
@@ -445,7 +445,7 @@ const App: React.FC = () => {
       try {
         setLoadingStatus("Top 2000 data ophalen...");
         
-        const response = await fetch(`${API_BASE}/data/all-time`);
+        const response = await fetch(`${API_BASE}/data/all-time?media=1`);
         
         if (!response.ok) {
             throw new Error(`API Error: ${response.status}`);
@@ -461,6 +461,9 @@ const App: React.FC = () => {
         const sanitizedSongs = finalSongs.map(cleanCatalogSong);
 
         try {
+          // Reclaim storage used by the rankings without media-page pointers.
+          localStorage.removeItem('top2000_data_v3');
+          localStorage.removeItem('top2000_timestamp_v3');
           localStorage.setItem(CACHE_KEY, JSON.stringify(sanitizedSongs));
           localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
         } catch (e) {

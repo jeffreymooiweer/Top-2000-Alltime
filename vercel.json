@@ -18,6 +18,12 @@
       "schedule": "0 4 * * *"
     }
   ],
+  "headers": [
+    {
+      "source": "/media/:file",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",

@@ -44,13 +44,9 @@ export async function getCatalog() {
       snapshot = { songs: readRows(Buffer.from(cached.packed, 'base64')), updatedAt: cached.updatedAt, source: 'cache' };
       if (Date.now() - snapshot.updatedAt < day * 1000) return snapshot;
     } catch {
-      console.warn('Unreadable catalog cache; refreshing from Wikipedia');
+      console.warn('Unreadable catalog cache; using the release snapshot');
     }
   }
-  try {
-    return await refreshCatalog();
-  } catch {
-    if (snapshot) return { ...snapshot, source: 'stale' };
-    return { songs: await bundledRows(), source: 'bundled' };
-  }
+  if (snapshot) return { ...snapshot, source: 'stale' };
+  return { songs: await bundledRows(), source: 'bundled' };
 }

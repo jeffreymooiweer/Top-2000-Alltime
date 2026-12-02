@@ -198,15 +198,19 @@ const Modal: React.FC<ModalProps> = memo(({
           <div className={`relative shrink-0 group transition-all duration-500 ease-in-out ${
             isScrolled ? 'ml-8 md:ml-10' : 'ml-8 md:ml-10'
           }`}>
-            <img 
-              src={localCover || 'https://picsum.photos/200/200'} 
-              className={`rounded shadow-lg border-2 border-white/20 bg-gray-800 object-cover transition-all duration-500 ease-in-out ${
-                isScrolled ? 'w-16 h-16' : 'w-32 h-32'
-              }`}
-              alt={song.title}
-              loading="eager"
-              decoding="async"
-            />
+            {localCover ? (
+              <img
+                src={localCover}
+                className={`rounded shadow-lg border-2 border-white/20 bg-gray-800 object-cover transition-all duration-500 ease-in-out ${isScrolled ? 'w-16 h-16' : 'w-32 h-32'}`}
+                alt={song.title}
+                loading="eager"
+                decoding="async"
+              />
+            ) : (
+              <div role="img" aria-label="Geen hoes beschikbaar" className={`grid place-items-center rounded bg-gray-700 text-gray-400 ${isScrolled ? 'w-16 h-16' : 'w-32 h-32'}`}>
+                <svg className="w-1/2" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 3a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+              </div>
+            )}
             <div className={`absolute -bottom-4 -right-4 transition-opacity duration-300 ${isScrolled ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                <AudioPlayer previewUrl={localPreview} />
             </div>

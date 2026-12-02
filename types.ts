@@ -9,9 +9,10 @@ export interface SongData {
   title: string;
   releaseYear: number;
   rankings: RankingHistory;
-  // Dynamic fields fetched from iTunes/Calculated
+  // Media is published with the catalog or in an immutable page.
   totalScore?: number;
-  coverUrl?: string | null; // null = tried to fetch but failed/not found. undefined = not yet fetched.
+  mediaPage?: string;
+  coverUrl?: string | null;
   previewUrl?: string | null;
   allTimeRank?: number;
   previousAllTimeRank?: number; // Calculated based on score excluding the latest year
