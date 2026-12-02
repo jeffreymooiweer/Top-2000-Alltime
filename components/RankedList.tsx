@@ -4,6 +4,7 @@ import SongCard from './SongCard';
 import StickyNavigation from './StickyNavigation';
 
 interface RankedListProps {
+  archiveWindow?: { start: number; count: number };
   songs: SongData[];
   year: string;
   newcomers: boolean;
@@ -13,7 +14,7 @@ interface RankedListProps {
 const overscan = 6;
 const initialWindow = { start: 0, end: 16, current: 0, focused: -1, playing: -1 };
 
-export default function RankedList({ songs, year, newcomers, onSelect }: RankedListProps) {
+export default function RankedList({ songs, year, newcomers, onSelect, archiveWindow }: RankedListProps) {
   const list = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState(initialWindow);
@@ -70,8 +71,29 @@ export default function RankedList({ songs, year, newcomers, onSelect }: RankedL
     measure();
   }
 
+  useLayoutEffect(() => {
+    if (!archiveWindow) return;
+    const align = (initial: boolean) => {
+      const match = /^#positie-(\d+)$/.exec(window.location.hash);
+      const rank = match ? Number(match[1]) : (initial && !window.location.hash ? archiveWindow.start : 0);
+      if (rank < 1 || rank > songs.length || (rank === 1 && !match)) return;
+      const step = probe.current?.getBoundingClientRect().height;
+      if (!step || !list.current) return;
+      window.scrollTo({ top: window.scrollY + list.current.getBoundingClientRect().top + (rank - 1) * step - 130, behavior: 'instant' });
+      measure();
+    };
+    const frame = requestAnimationFrame(() => align(true));
+    const hashChanged = () => align(false);
+    window.addEventListener('hashchange', hashChanged);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', hashChanged); };
+  }, [archiveWindow, songs, measure]);
+
   const indices = new Set<number>();
   for (let i = range.start; i < Math.min(range.end, songs.length); i++) indices.add(i);
+  // Keep the entire linked page accessible when the full chart takes over from HTML.
+  if (archiveWindow) {
+    for (let i = archiveWindow.start - 1; i < Math.min(songs.length, archiveWindow.start - 1 + archiveWindow.count); i++) indices.add(i);
+  }
   for (const i of [range.focused, range.playing]) if (i >= 0 && i < songs.length) indices.add(i);
   const previousYear = String(Number(year) - 1);
 
@@ -82,7 +104,7 @@ export default function RankedList({ songs, year, newcomers, onSelect }: RankedL
       {[...indices].sort((a, b) => a - b).map(i => {
         const song = songs[i];
         const previous = year === 'all-time' ? (newcomers ? null : song.previousAllTimeRank) : song.rankings[previousYear];
-        return <div key={song.id} data-index={i} className="rank-row" style={{ top: 'calc(var(--rank-step) * ' + i + ')' }}>
+        return <div key={song.id} id={rankAt(i) > 0 ? `positie-${rankAt(i)}` : undefined} data-index={i} className="rank-row" style={{ top: 'calc(var(--rank-step) * ' + i + ')' }}>
           <SongCard song={song} rank={rankAt(i)} previousRank={previous} onSelect={onSelect} index={i} />
         </div>;
       })}

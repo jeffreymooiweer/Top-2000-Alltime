@@ -1,7 +1,7 @@
 
 import React, { memo, useCallback } from 'react';
 import { coverThumbnail } from '../utils/imageSizes.js';
-import { songPath } from '../utils/archivePaths.js';
+import { artistPath, songPath } from '../utils/archivePaths.js';
 import { SongData } from '../types';
 import { useInView } from '../hooks/useInView';
 import { useSongMetadata } from '../hooks/useSongMetadata';
@@ -108,7 +108,9 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
 
                 {/* Text */}
                 <div className="flex-1 min-w-0 pr-8">
-                    <h3 className="text-black font-bold text-base md:text-lg truncate group-hover:text-[#d00018] transition-colors">{song.artist}</h3>
+                    <h3 className="text-black font-bold text-base md:text-lg truncate group-hover:text-[#d00018] transition-colors">
+                      <a href={artistPath(song.artist)} onClick={event => event.stopPropagation()}>{song.artist}</a>
+                    </h3>
                     <p className="text-gray-600 text-sm md:text-base truncate">
                       <a href={songPath(song)} onClick={event => {
                         event.stopPropagation();
@@ -117,7 +119,7 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
                         handleClick();
                       }}>{song.title}</a>
                     </p>
-                    <p className="text-gray-400 text-xs mt-1">Score: {song.totalScore?.toLocaleString()}</p>
+                    <p className="text-gray-400 text-xs mt-1">Score: {song.totalScore?.toLocaleString('nl-NL')}</p>
                 </div>
 
                 {/* Right Icon */}

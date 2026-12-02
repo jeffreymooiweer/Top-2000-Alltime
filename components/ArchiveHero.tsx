@@ -1,13 +1,11 @@
 import React from 'react';
-import { yearPath } from '../utils/archivePaths.js';
 
 interface ArchiveHeroProps {
-  featuredYear: number;
   decoration: string;
   mobileLogo: string;
 }
 
-export default function ArchiveHero({ featuredYear, decoration, mobileLogo }: ArchiveHeroProps) {
+export default function ArchiveHero({ decoration, mobileLogo }: ArchiveHeroProps) {
   return (
     <>
             <div id="archive-intro"
@@ -34,20 +32,12 @@ export default function ArchiveHero({ featuredYear, decoration, mobileLogo }: Ar
 
                          <h1 className="text-3xl md:text-5xl font-bold text-white mb-2 brand-font leading-tight drop-shadow-md">Top 2000 Allertijden</h1>
                          <p className="text-white mb-5">Zoek je favoriete plaat in de jaarlijsten van NPO Radio 2, vergelijk de noteringen vanaf 1999 en bekijk de ranglijst aller tijden.</p>
-                         <a href="#ranglijst" className="inline-block bg-white text-[#d00018] px-8 py-3 font-bold uppercase tracking-wider hover:bg-gray-100 transition rounded shadow-lg border-2 border-transparent hover:border-white">
-                             BEKIJK DE LIJST
-                         </a>
+                         <div className="hero-actions">
+                           <a href="#ranglijst" className="hero-primary">Bekijk de lijst</a>
+                           <a href="/jaarlijsten" className="hero-secondary">Jaarlijsten</a>
+                         </div>
                  </div>
             </div>
-
-        <nav aria-label="Top 2000 archief" className="flex flex-wrap gap-x-5 gap-y-2 bg-white text-[#a60022] px-4 py-3 font-semibold underline">
-          <a id="featured-edition" href={yearPath(featuredYear)}>Top 2000 {featuredYear}</a>
-          <a href="/jaarlijsten">Alle jaarlijsten</a>
-          <a href="/allertijden">Lijst aller tijden</a>
-          <a href="/artiesten">Artiesten</a>
-          <a href="/statistieken">Statistieken en records</a>
-          <a id="selected-edition" hidden />
-        </nav>
 
     </>
   );

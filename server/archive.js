@@ -2,7 +2,7 @@ import { announcedEdition, siteOrigin, songPath, yearPath } from '../utils/archi
 import { songKey } from '../utils/itunesMatch.js';
 import { cachedMedia, cachedRow } from './media-index.js';
 import { currentArchive, sitemapGroups } from './archive-index.js';
-import { escape, layout, link, musicTable } from './archive-html.js';
+import { escape, layout, link, musicCards } from './archive-html.js';
 import { artistDirectory, artistPage, editionCalendar, methodology, ranking, records, songPage, yearOverview } from './archive-pages.js';
 
 export function isArchivePath(path) {
@@ -32,28 +32,28 @@ function sitemap(path, index) {
   if (groupNames.includes(name)) return xml('urlset',sitemapGroups(index)[name].map(url=>`<url><loc>${escape(siteOrigin+url)}</loc></url>`).join(''));
 }
 
-function search(index, query) {
+function search(index, query, mediaFor) {
   const term = query.trim().slice(0,160);
   const words = term.toLocaleLowerCase('nl').split(/\s+/).filter(Boolean);
   const results = words.length ? index.rows.filter(s => words.every(word=>(s.artist+' '+s.title).toLocaleLowerCase('nl').includes(word))) : [];
   return { heading:'Zoeken in de Top 2000', description:'Zoek op nummer of artiest in alle edities.', body:
-    `<form action="/zoeken" role="search"><label for="term">Artiest of nummer</label><div class="search-row"><input id="term" name="q" type="search" value="${escape(term)}" maxlength="160" required><button>Zoeken</button></div></form>`+
+    `<form class="archive-search" action="/zoeken" role="search"><label for="term">Artiest of nummer</label><div><input id="term" name="q" type="search" value="${escape(term)}" maxlength="160" required><button>Zoeken</button></div></form>`+
     (term ? `<p>${results.length} ${results.length===1?'resultaat':'resultaten'} voor <strong>${escape(term)}</strong>.</p>` : '')+
-    (results.length ? musicTable(results.slice(0,100)) : '')+
+    (results.length ? musicCards(results.slice(0,100),null,mediaFor) : '')+
     (results.length>100?'<p>De eerste 100 resultaten staan hierboven. Vul een specifiekere zoekterm in om de selectie te verkleinen.</p>':'') };
 }
 
 let mediaPromise, mediaExpiry = 0;
-async function recordingMedia(song) {
+async function mediaLookup() {
   if (!mediaPromise || Date.now()>mediaExpiry) {
     mediaExpiry = Date.now()+60000;
     mediaPromise = cachedMedia().catch(() => { mediaPromise = undefined; return null; });
   }
   const media = await mediaPromise;
-  return media ? cachedRow(media,songKey(song.artist,song.title)) : null;
+  return song => media ? cachedRow(media,songKey(song.artist,song.title)) : null;
 }
 
-export async function archiveResponse(path, params, index, loadMedia = recordingMedia) {
+export async function archiveResponse(path, params, index, loadMedia) {
   if (path !== '/' && path.endsWith('/')) return redirect(path.replace(/\/+$/,''));
   index ??= await currentArchive();
   if (path === '/legacy' || path === '/') {
@@ -65,24 +65,25 @@ export async function archiveResponse(path, params, index, loadMedia = recording
   const xmlBody = sitemap(path,index);
   if (xmlBody) return response(xmlBody,'application/xml');
   let page;
+  const getMedia = async () => loadMedia || await mediaLookup();
   const rankingPath = path.match(/^\/(allertijden|top-2000\/(\d{4}))(?:\/pagina\/([1-9]\d*))?$/);
   if (rankingPath) {
     const [,base,year,number] = rankingPath;
     if (number === '1' && (!year || index.editions.has(year) || year===String(index.featured))) return redirect('/'+base);
     if (year===String(announcedEdition) && !index.editions.has(year) && !number) page = editionCalendar(index);
-    else page = ranking(index,year,Number(number || 1));
-  } else if (path==='/jaarlijsten') page=yearOverview(index);
+    else page = ranking(index,year,Number(number || 1),await getMedia());
+  } else if (path==='/jaarlijsten') page=yearOverview(index,await getMedia());
   else if (path==='/artiesten' || /^\/artiesten\/(?:[a-z]|0-9)$/.test(path)) page=artistDirectory(index,path.split('/')[2]);
-  else if (index.artists.has(path)) page=artistPage(index,index.artists.get(path));
+  else if (index.artists.has(path)) page=artistPage(index,index.artists.get(path),await getMedia());
   else if (index.recordings.has(path)) {
     const song=index.recordings.get(path);
-    page=songPage(index,song,await loadMedia(song));
+    page=songPage(index,song,await (await getMedia())(song));
   } else if (path==='/statistieken') page=records(index);
   else if (path==='/over-de-lijst') page=methodology(index);
-  else if (path==='/zoeken') page=search(index,params.get('q') || '');
+  else if (path==='/zoeken') page=search(index,params.get('q') || '',await getMedia());
   if (!page) {
     const missing = { status:404, heading:'Pagina niet gevonden', body:`<p>Deze pagina staat niet in het archief. ${link('/jaarlijsten','Bekijk alle jaarlijsten')} of ${link('/zoeken','zoek op artiest en nummer')}.</p>` };
     return response(layout(index,path,missing),'text/html',404);
   }
-  return response(layout(index,path,page),'text/html',200,path==='/zoeken');
+  return response(layout(index,path,page),'text/html',200,path==='/zoeken' || Boolean(page.chart && (params.has('q') || params.has('song'))));
 }

@@ -45,7 +45,15 @@ test('direct links give real chart data, canonicals, breadcrumbs and navigation 
   const edition = await (await fetchPage('/top-2000/2025')).text();
   assert.match(edition,/Stijgers, dalers en binnenkomers in 2025/);
   assert.match(edition,/Hoogste binnenkomer \(debuut\)|Hoogste binnenkomer \(terugkeer\)/);
-  assert.match(edition,/weergave=interactief&amp;year=2025/);
+  assert.match(edition, /id="root" data-chart-year="2025" data-chart-start="1" data-chart-count="100"/);
+  assert.match(edition, /src="\/chart-entry\.js"/);
+  assert.equal((edition.match(/class="track-row"/g) || []).length, 100);
+  assert.match(last, /id="root" data-chart-year="2025" data-chart-start="1901" data-chart-count="100"/);
+  assert.match(last, /id="positie-2000"/);
+  const overall = await (await fetchPage('/allertijden')).text();
+  assert.match(overall, /data-chart-year="all-time"/);
+  assert.match(overall, /popovertarget="site-drawer"/);
+  assert.match((await fetchPage('/top-2000/2025','q=Queen')).headers.get('X-Robots-Tag'), /noindex/);
   const upcoming = await (await fetchPage('/top-2000/2026')).text();
   if (!archive.editions.has('2026')) {
     assert.match(upcoming,/14 december/);

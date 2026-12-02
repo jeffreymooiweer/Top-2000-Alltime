@@ -1,12 +1,11 @@
 import { coverThumbnail } from '../utils/imageSizes.js';
 import { artistPath, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
 import { pageSize } from './archive-index.js';
-import { escape, format, link, musicTable, official, pager, songLink, table, wiki, yearLink } from './archive-html.js';
+import { coverImage, escape, format, link, musicCards, official, pager, songLink, table, wiki, yearLink } from './archive-html.js';
 
 const yearHub = ['/jaarlijsten','Jaarlijsten'];
 const artistHub = ['/artiesten','Artiesten'];
 const label = song => song.title + ' – ' + song.artist;
-const intro = text => `<p class="lead">${text}</p>`;
 
 function leaderTable(index, years) {
   return table(['Editie','Nummer 1','Artiest'], years.map(year => {
@@ -15,17 +14,25 @@ function leaderTable(index, years) {
   }));
 }
 
-export function yearOverview(index) {
-  const announced = !index.editions.has(String(index.featured)) ? `<p>${yearLink(index.featured)} · Stemweek, bekendmaking en uitzending.</p>` : '';
+export function yearOverview(index, mediaFor) {
+  const announced = !index.editions.has(String(index.featured)) ?
+    `<a class="calendar-link" href="${yearPath(index.featured)}"><span class="calendar-year">${index.featured}</span><span>Stemweek en uitzending</span><span aria-hidden="true">›</span></a>` : '';
+  const cards = index.years.map(year => {
+    const winner = index.editions.get(year)[0];
+    return `<li class="edition-card"><a class="edition-link" href="${yearPath(year)}" aria-label="Bekijk de Top 2000 van ${year}"><strong>${year}</strong><span aria-hidden="true">›</span></a>
+      <div class="edition-winner"><div class="edition-cover">${coverImage(winner, mediaFor(winner))}</div><div><small>Nummer 1</small>${songLink(winner)}<span>${link(artistPath(winner.artist),winner.artist)}</span></div></div></li>`;
+  }).join('');
   return { heading:'Top 2000 jaarlijsten vanaf 1999', description:`Alle ${index.years.length} complete edities van de Top 2000 van NPO Radio 2. Kies een jaar voor alle 2.000 noteringen en bekijk wie er op nummer 1 stond.`,
-    body:intro('In welke editie stond jouw plaat het hoogst? Kies een jaar voor de volledige ranglijst. Hieronder zie je meteen welke plaat die editie won.') + announced + leaderTable(index,index.years) };
+    intro:'Kies een editie en blader door alle 2.000 platen. Bij elk jaar zie je meteen wie op nummer 1 stond.',
+    body:announced+'<ul class="edition-grid">'+cards+'</ul>' };
 }
 
 export function editionCalendar(index) {
   const faq = official + '/veelgestelde-vragen';
   return { heading:'Top 2000 2026', title:'Top 2000 2026 | Stemweek, bekendmaking en uitzending', crumbs:[yearHub],
     description:'Wanneer verschijnt de Top 2000 van 2026? Bekijk de data van de stemweek, de bekendmaking van de lijst op 14 december en de uitzending van NPO Radio 2.',
-    body:intro('De volledige lijst van 2026 staat op de kalender voor maandag 14 december. Hieronder vind je de Nederlandse tijden die NPO Radio 2 heeft aangekondigd.') +
+    intro:'De volledige lijst verschijnt op maandag 14 december. Dit zijn de Nederlandse tijden die NPO Radio 2 heeft aangekondigd.',
+    body:`<p class="actions">${link(yearPath(index.latest),'Bekijk de Top 2000 van '+index.latest)}</p>` +
       '<h2>De kalender van de Top 2000 van 2026</h2>' + table(['Wanneer','Wat gebeurt er?'],[
         ['30 november, 08.45 uur','De stemweek begint.'],['7 december, 16.00 uur','De stemming sluit. Tussen 17.00 en 18.00 uur maakt NPO Radio 2 de top tien bekend.'],
         ['14 december','NPO Radio 2 publiceert de complete lijst.'],['25 tot en met 31 december','De uitzending begint om middernacht op eerste kerstdag. De nummer 1 hoor je vlak voor de jaarwisseling.']
@@ -60,7 +67,7 @@ function editionChanges(index, year, chart) {
     table(['Wat viel op?','Nummer','Artiest','Van → naar'],rows) : '';
 }
 
-export function ranking(index, year, page) {
+export function ranking(index, year, page, mediaFor) {
   const songs = year ? index.editions.get(year) : index.rows;
   if (!songs || page < 1 || page > Math.ceil(songs.length/pageSize)) return;
   const base = year ? yearPath(year) : '/allertijden', start = (page-1)*pageSize, slice = songs.slice(start,start+pageSize);
@@ -82,15 +89,16 @@ export function ranking(index, year, page) {
   }
   const adjacent = year && page === 1 ? index.years.filter(y => Math.abs(Number(y)-Number(year)) === 1).map(yearLink) : [];
   const changes = year && page === 1 ? editionChanges(index,year,songs) : '';
-  const interactive = year ? '/?weergave=interactief&year=' + year : '/#ranglijst';
-  const actions = `<p class="links">${link(interactive,'Doorzoek de lijst en maak een afspeellijst')} ${link('/export/top2000-'+(year || 'all-time')+'.xspf','Download als XSPF')}</p>`;
-  return { heading, description, crumbs, body:intro(detail) + actions + changes +
-    `<h2>${range[0].toUpperCase()+range.slice(1)} van ${format(songs.length)}</h2>` +
-    musicTable(slice,year) + pager(base,page,songs.length) + (adjacent.length ? '<p class="links">Aangrenzende edities: '+adjacent.join(' ')+'</p>' : '') };
+  const pages = pager(base,page,songs.length);
+  const related = adjacent.length ? '<p class="links">Aangrenzende edities '+adjacent.join(' ')+'</p>' : '';
+  const notes = `<details class="archive-notes"><summary>${year ? 'Over de editie van ' + year : 'Over de lijst aller tijden'}</summary><div>${changes || '<p>'+link('/over-de-lijst','Bronnen en puntentelling')+'</p>'}${related}<p>${link('/export/top2000-'+(year || 'all-time')+'.xspf','Download als XSPF')}</p></div></details>`;
+  return { heading, description, intro: detail, crumbs,
+    body: notes + `<details class="archive-notes"><summary>Bladeren per 100 posities</summary>${pages}</details>`,
+    chart: { year:year || 'all-time', start:start + 1, count:slice.length, range:range[0].toUpperCase()+range.slice(1), cards:musicCards(slice,year,mediaFor), pager:pages } };
 }
 
-function letters(index) {
-  return [...index.letters.keys()].sort().map(letter => link('/artiesten/'+letter,letter.toUpperCase())).join(' ');
+function letters(index, current) {
+  return [...index.letters.keys()].sort().map(letter => `<a href="/artiesten/${letter}"${letter === current ? ' aria-current="page"' : ''}>${letter.toUpperCase()}</a>`).join(' ');
 }
 
 export function artistDirectory(index, letter) {
@@ -99,15 +107,15 @@ export function artistDirectory(index, letter) {
   if (!letter) {
     const most = [...index.artists.values()].sort((a,b) => b.songs.length-a.songs.length).slice(0,15);
     return { heading, description:'Zoek Top 2000-artiesten op naam. Ontdek welke nummers van een artiest de lijst haalden, van de eerste editie tot de laatste.',
-      body:intro('Onder welke naam staat je favoriete artiest in de lijst? Zoek op beginletter. Samenwerkingen staan onder de naam waaronder de opname in het archief voorkomt.')+`<nav class="letters" aria-label="Kies een beginletter">${letters(index)}</nav><h2>Artiesten met de meeste verschillende nummers</h2>` +
+      intro:'Zoek je favoriete artiest op beginletter en bekijk alle nummers en noteringen.', body:`<nav class="letters" aria-label="Kies een beginletter">${letters(index)}</nav><h2>Artiesten met de meeste verschillende nummers</h2>` +
       table(['Artiest','Aantal nummers'],most.map(a => [link(a.path,a.name),a.songs.length])) };
   }
   const group = index.letters.get(letter);
   return { heading, crumbs:[artistHub], description:`Alle ${group.length} artiestennamen onder ${letter.toUpperCase()} in het Top 2000-archief. Kies een artiest voor alle nummers en noteringen.`,
-    body:`<nav class="letters" aria-label="Andere beginletter">${letters(index)}</nav><ul class="directory">${group.map(a => `<li>${link(a.path,a.name)} <small>(${a.songs.length})</small></li>`).join('')}</ul>` };
+    body:`<nav class="letters" aria-label="Andere beginletter">${letters(index,letter)}</nav><ul class="directory">${group.map(a => `<li>${link(a.path,a.name)} <small>(${a.songs.length})</small></li>`).join('')}</ul>` };
 }
 
-export function artistPage(index, artist) {
+export function artistPage(index, artist, mediaFor) {
   const first = artist.songs[0];
   const appearances = index.years.map(year => [year,artist.songs.filter(song => song.rankings[year] > 0 && song.rankings[year] <= 2000).length]);
   const max = Math.max(...appearances.map(([,n])=>n));
@@ -126,7 +134,7 @@ export function artistPage(index, artist) {
   const lead = `${escape(artist.name)} staat met ${text} in het archief. ${songLink(first)} verzamelde ${format(first.totalScore)} punten en staat daarmee op plek ${format(first.allTimeRank)} in de lijst aller tijden.`;
   const peakText = best.length ? `<p>De hoogste jaarpositie is <strong>${peak}</strong>, voor het eerst bereikt met ${songLink(best[0][0])} in ${yearLink(best[0][1])}.</p>` : '';
   return { heading, crumbs:[artistHub, ['/artiesten/'+artist.letter,artist.letter.toUpperCase()]], description:`${text} van ${artist.name} in de Top 2000. Bekijk de jaarposities en punten van ${first.title}${count > 1 ? ' en de overige nummers' : ''}.`,
-    body:intro(lead)+peakText+'<h2>Nummers op volgorde van allertijdenpositie</h2>'+musicTable(artist.songs)+
+    intro:lead, body:peakText+'<h2>Nummers op volgorde van allertijdenpositie</h2>'+musicCards(artist.songs,null,mediaFor)+
     (max ? `<h2>In welke editie stonden de meeste nummers?</h2><p>Het maximum is ${max} ${max===1?'nummer':'nummers'} in één editie. ${topYears.length===1?'Dat was in':'Dat gebeurde in'} ${topYears.map(([y])=>link(yearPath(y),y)).join(', ')}.</p>` : '') };
 }
 
@@ -138,26 +146,30 @@ export function songPage(index, song, media) {
   const heading = song.title + ' – ' + song.artist;
   const description = history.length ? `${song.title} van ${song.artist} stond in ${history.length} ${history.length===1?'editie':'edities'} van de Top 2000. Hoogste positie: ${peak} (${peakYears.at(-1)}). Bekijk alle jaren en de allertijdenscore.` : `Bekijk ${heading} in het Top 2000-archief en volg de jaarposities zodra de volledige editie is opgenomen.`;
   const lead = `<strong>${escape(song.title)}</strong> van ${link(artist.path,song.artist)}`;
-  const historyText = history.length ? `${lead} verscheen voor het eerst in de ${yearLink(history.at(-1))}, op plek ${format(song.rankings[history.at(-1)])}. De hoogste notering is <strong>${format(peak)}</strong>, ${peakYears.length===1?'in':'bereikt in'} ${peakYears.map(y=>link(yearPath(y),y)).join(', ')}.` : `${lead} is opgenomen in het archief.`;
+  const peakLinks = peakYears.length <= 3 ? peakYears.map(yearLink).join(', ') : yearLink(peakYears.at(-1)) + ' en nog ' + (peakYears.length - 1) + ' andere edities';
+  const historyText = history.length ? `${lead} verscheen voor het eerst in de ${yearLink(history.at(-1))}, op plek ${format(song.rankings[history.at(-1)])}. De hoogste notering is <strong>${format(peak)}</strong>, ${peakYears.length===1?'in':'bereikt in'} ${peakLinks}.` : `${lead} is opgenomen in het archief.`;
   const group = artist.songs.filter(s=>s.id!==song.id).slice(0,5);
   const position = song.allTimeRank;
   const neighbors = [index.rows[position-2],index.rows[position]].filter(Boolean);
   const recording = { '@type':'MusicRecording', name:song.title, url:siteOrigin+songPath(song), byArtist:{ '@id':siteOrigin+artist.path+'#artiest', name:song.artist, url:siteOrigin+artist.path } };
   const action = '/?weergave=interactief&song='+encodeURIComponent(song.id);
-  let mediaMarkup = '';
+  let artwork = '';
   if (media?.[1]) {
     const original = media[1], thumbnail = coverThumbnail(original, 208);
     const fallback = thumbnail === original ? '' : ` data-original="${escape(original)}" onerror="this.onerror=null;this.src=this.dataset.original"`;
-    mediaMarkup += `<img src="${escape(thumbnail)}"${fallback} alt="Hoes bij ${escape(song.title)}" width="104" height="104" decoding="async">`;
+    artwork = `<img class="record-cover" src="${escape(thumbnail)}"${fallback} alt="Hoes bij ${escape(song.title)}" width="160" height="160" decoding="async">`;
   }
-  if (media?.[2]) mediaMarkup += `<audio controls preload="none" aria-label="Fragment van ${escape(song.title)}" src="${escape(media[2])}"></audio>`;
-  return { heading, title:`${song.title} van ${song.artist} in de Top 2000 | Posities per jaar`, description, crumbs:[artistHub,[artist.path,artist.name]], entity:recording,
-    body:intro(historyText) + `<dl class="facts"><div><dt>Allertijdenpositie</dt><dd>${link(pagePath('/allertijden',Math.ceil(position/pageSize)),format(position))}</dd></div><div><dt>Totaalscore</dt><dd>${format(song.totalScore)}</dd></div><div><dt>Edities</dt><dd>${history.length}</dd></div>${song.releaseYear>0?'<div><dt>Uitgebracht</dt><dd>'+escape(song.releaseYear)+'</dd></div>':''}</dl>`+
-      (mediaMarkup ? `<div class="record-media">${mediaMarkup}</div>` : '')+`<p>${link(action,'Open de interactieve weergave van dit nummer')}</p><h2>Alle Top 2000-noteringen</h2><p>Een streepje betekent dat de plaat in die editie buiten de Top 2000 viel.</p>`+
-      table(['Editie','Positie'],index.years.map(y=>{
-        const rank=song.rankings[y];
-        return [link(rank>0 && rank<=2000?pagePath(yearPath(y),Math.ceil(rank/pageSize)):yearPath(y),y),rank>0 && rank<=2000?format(rank):'—'];
-      })) + (group.length?`<h2>Meer van ${escape(artist.name)}</h2><p class="links">${group.map(songLink).join(' ')}</p>`:'')+
+  const player = media?.[2] ? `<div class="record-player"><span>Luister naar een fragment</span><audio controls preload="none" aria-label="Fragment van ${escape(song.title)}" src="${escape(media[2])}"></audio></div>` : '';
+  const editions = index.years.map(year => {
+    const rank = song.rankings[year];
+    const listed = rank > 0 && rank <= 2000;
+    const url = listed ? pagePath(yearPath(year), Math.ceil(rank/pageSize)) + '#positie-' + rank : yearPath(year);
+    const text = listed ? 'Plek ' + format(rank) : 'Buiten de lijst';
+    return `<li><a href="${url}" aria-label="${year}, ${text}"${listed && rank === peak ? ' class="record-peak"' : ''}><span>${year}</span><strong>${listed ? format(rank) : '—'}</strong></a></li>`;
+  }).join('');
+  return { heading, title:`${song.title} van ${song.artist} in de Top 2000 | Posities per jaar`, description, crumbs:[artistHub,[artist.path,artist.name]], entity:recording, artwork,
+    intro:historyText, body:`<div class="record-media">${player}<p class="actions">${link(action,'Bekijk de grafiek van deze plaat')}</p></div><dl class="facts"><div><dt>Allertijdenpositie</dt><dd>${link(pagePath('/allertijden',Math.ceil(position/pageSize))+'#positie-'+position,format(position))}</dd></div><div><dt>Totaalscore</dt><dd>${format(song.totalScore)}</dd></div><div><dt>Edities</dt><dd>${history.length}</dd></div>${song.releaseYear>0?'<div><dt>Uitgebracht</dt><dd>'+escape(song.releaseYear)+'</dd></div>':''}</dl>`+
+      '<h2>Alle Top 2000-noteringen</h2><p>Kies een jaar om naar de positie in de lijst te gaan. Een streepje betekent dat de plaat dat jaar buiten de Top 2000 viel.</p><ol class="record-history">'+editions+'</ol>'  + (group.length?`<h2>Meer van ${escape(artist.name)}</h2><p class="links">${group.map(songLink).join(' ')}</p>`:'')+
       `<h2>Naast deze plaat in de lijst aller tijden</h2><ul>${neighbors.map(s=>`<li>${format(s.allTimeRank)}. ${songLink(s)} · ${escape(s.artist)}</li>`).join('')}</ul>` };
 }
 
@@ -172,7 +184,7 @@ export function records(index) {
   const rises = latest.filter(s=>s.rankings[previous]>s.rankings[index.latest] && s.rankings[previous]<=2000)
     .sort((a,b)=>(b.rankings[previous]-b.rankings[index.latest])-(a.rankings[previous]-a.rankings[index.latest])).slice(0,10);
   return { heading:'Top 2000-statistieken en records', description:`Welke plaat stond het vaakst op nummer 1? Bekijk alle winnaars sinds 1999 en de grootste stijgers van ${index.latest}.`,
-    body:intro(`In ${index.years.length} edities stonden ${wins.size} verschillende nummers op de eerste plaats. Bekijk hoe vaak elke winnaar bovenaan stond.`) + '<h2>Welke nummers wonnen de Top 2000?</h2>' +
+    intro:`In ${index.years.length} edities stonden ${wins.size} verschillende nummers op de eerste plaats. Bekijk de winnaars en de grootste stijgers.`, body: '<h2>Welke nummers wonnen de Top 2000?</h2>' +
       table(['Nummer','Artiest','Keer op 1','Edities'],[...wins].sort((a,b)=>b[1].length-a[1].length).map(([s,ys])=>[songLink(s),link(artistPath(s.artist),s.artist),ys.length,ys.map(y=>link(yearPath(y),y)).join(', ')])) +
       `<h2>De grootste stijgers van ${index.latest}</h2><p>Deze nummers stonden ook in ${previous}. De stijging is het verschil tussen de twee jaarposities.</p>`+
       table(['Nummer','Artiest',previous,index.latest,'Stijging'],rises.map(s=>[songLink(s),link(artistPath(s.artist),s.artist),format(s.rankings[previous]),format(s.rankings[index.latest]),'+'+format(s.rankings[previous]-s.rankings[index.latest])])) };
@@ -180,7 +192,7 @@ export function records(index) {
 
 export function methodology(index) {
   return { heading:'Hoe werkt de Top 2000-lijst aller tijden?', description:'Lees hoe de allertijdenscore wordt berekend, welke edities meetellen en waar de noteringen van de NPO Radio 2 Top 2000 vandaan komen.',
-    body:intro('Een plaat kan jarenlang hoog eindigen zonder ooit te winnen. De allertijdenscore laat zien welke nummers over alle edities samen de meeste punten verzamelden.') +
+    intro:'Een plaat kan jarenlang hoog eindigen zonder ooit te winnen. De allertijdenscore laat zien welke nummers over alle edities samen de meeste punten verzamelden.', body:
     '<h2>Van jaarpositie naar punten</h2><p>Elke notering krijgt 2.001 min de positie aan punten. Nummer 1 krijgt dus 2.000 punten, nummer 100 krijgt 1.901 en nummer 2.000 krijgt er één. Buiten de lijst krijgt een plaat nul punten. Een eerste en een honderdste plaats samen leveren bijvoorbeeld 3.901 punten op.</p>' +
     '<p>We tellen de jaarpunten per nummer op en sorteren van hoog naar laag. Bij gelijke scores blijft de volgorde uit de brontabel gelden. De totaalscore telt posities en zegt niets over het precieze aantal uitgebrachte stemmen.</p>'+
     `<h2>Edities en bronnen</h2><p>Het archief bevat ${format(index.rows.length)} nummers. De complete jaarlijsten lopen van ${yearLink(index.years.at(-1))} tot en met ${yearLink(index.latest)}. Elke jaarlijst bevat alle 2.000 posities. Het vergelijkende overzicht van ${link(wiki,'de historische jaarposities op Wikipedia')} vormt de bron voor de berekening. De oorspronkelijke lijsten en de informatie over stemmen en uitzenden komen van ${link(official,'NPO Radio 2')}.</p><p>Top 2000 Allertijden is een onafhankelijk project van Jeffrey Mooiweer. Je kunt zelf een berekening volgen via ${link(songPath(index.rows[0]),index.rows[0].title)} of alle ${link('/statistieken','statistieken en records')} bekijken.</p>` };

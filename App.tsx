@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { SongData } from './types';
 import { API_BASE } from './services/api';
-import { announcedEdition, homeDescription, homeTitle, siteOrigin, songPath, yearPath } from './utils/archivePaths.js';
+import { homeDescription, homeTitle, siteOrigin, songPath, yearPath } from './utils/archivePaths.js';
 import { loadCatalog } from './services/catalogService';
 import {
   createSpotifyPlaylist,
@@ -18,7 +18,9 @@ const Modal = lazy(() => import('./components/Modal'));
 
 import HowItWorksModal from './components/HowItWorksModal';
 
-const App: React.FC = () => {
+interface ChartPage { year: string; start: number; count: number }
+
+const App = ({ chart }: { chart?: ChartPage }) => {
   const [songs, setSongs] = useState<SongData[]>([]);
   const [availableYears, setAvailableYears] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +28,6 @@ const App: React.FC = () => {
   const [selectedSong, setSelectedSong] = useState<SongData | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   
   // Header Menus State
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -41,7 +42,7 @@ const App: React.FC = () => {
   const [playlistResult, setPlaylistResult] = useState<{ playlistUrl: string; addedCount: number; failedSongs: Array<{ title: string; artist: string }> } | null>(null);
   
   // Year Selection State: 'all-time' or a specific year string like '2023'
-  const [selectedYear, setSelectedYear] = useState<string>('all-time');
+  const [selectedYear, setSelectedYear] = useState<string>(chart?.year || 'all-time');
   const [isFilterActive, setIsFilterActive] = useState(false);
   
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -90,40 +91,58 @@ const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const featuredYear = Math.max(announcedEdition, Number(availableYears[0]) || 0);
-
   React.useLayoutEffect(() => {
-    if (songs.length) document.getElementById('initial-chart')?.remove();
-  }, [songs]);
+    if (!songs.length || (chart && chart.year !== 'all-time' && !availableYears.includes(chart.year))) return;
+    document.getElementById('initial-chart')?.remove();
+    if (chart) return;
+    const hash = window.location.hash;
+    if (hash !== '#ranglijst' && hash !== '#nieuws') return;
+    const target = hash === '#nieuws' ? newsFeedRef.current : filtersRef.current;
+    if (!target) return;
+    const align = () => target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const frame = requestAnimationFrame(align);
+    const observer = new ResizeObserver(align);
+    if (newsFeedRef.current) observer.observe(newsFeedRef.current);
+    const stop = () => { cancelAnimationFrame(frame); observer.disconnect(); };
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    inputs.forEach(type => window.addEventListener(type, stop, { passive: true, once: true }));
+    const timeout = window.setTimeout(stop, 8000);
+    return () => {
+      stop();
+      window.clearTimeout(timeout);
+      inputs.forEach(type => window.removeEventListener(type, stop));
+    };
+  }, [songs, chart, availableYears]);
 
   useEffect(() => {
     if (loading || !songs.length || urlReady) return;
     const params = new URLSearchParams(window.location.search);
     const year = params.get('year');
     const query = params.get('q') || '';
-    if (year && availableYears.includes(year)) setSelectedYear(year);
+    if (!chart && year && availableYears.includes(year)) setSelectedYear(year);
     setSearchQuery(query);
     setDebouncedSearchQuery(query);
     setSelectedSong(songs.find(song => song.id === params.get('song')) || null);
     setUrlReady(true);
-  }, [loading, songs, availableYears, urlReady]);
+  }, [loading, songs, availableYears, urlReady, chart]);
 
   useEffect(() => {
     if (!urlReady) return;
     const params = new URLSearchParams(window.location.search);
-    if (selectedYear === 'all-time') params.delete('year');
+    if (chart || selectedYear === 'all-time') params.delete('year');
     else params.set('year', selectedYear);
     if (debouncedSearchQuery) params.set('q', debouncedSearchQuery);
     else params.delete('q');
     if (selectedSong) params.set('song', selectedSong.id);
     else params.delete('song');
-    if (selectedSong || selectedYear !== 'all-time') params.set('weergave', 'interactief');
+    if (!chart && (selectedSong || selectedYear !== 'all-time')) params.set('weergave', 'interactief');
     else params.delete('weergave');
 
     const query = params.toString();
     const search = query ? '?' + query : '';
     if (window.location.search !== search) window.history.replaceState(null, '', window.location.pathname + search + window.location.hash);
 
+    if (chart) return;
     const yearView = selectedYear !== 'all-time';
     const title = selectedSong ? selectedSong.title + ' van ' + selectedSong.artist + ' in de Top 2000'
       : debouncedSearchQuery ? 'Zoeken naar ' + debouncedSearchQuery + ' | Top 2000 Allertijden'
@@ -136,7 +155,7 @@ const App: React.FC = () => {
     document.querySelector('meta[property="og:url"]')?.setAttribute('content',canonical);
     document.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"]').forEach(tag => tag.setAttribute('content', title));
     document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]').forEach(tag => tag.setAttribute('content', description));
-  }, [urlReady, selectedYear, debouncedSearchQuery, selectedSong]);
+  }, [urlReady, selectedYear, debouncedSearchQuery, selectedSong, chart]);
 
   // Filter and Sort Songs based on Search AND Selected Year
   const processedSongs = useMemo(() => {
@@ -238,14 +257,27 @@ const App: React.FC = () => {
              
              localStorage.setItem(storageKey, JSON.stringify(config));
 
+             // OAuth returns to the homepage, even when export started on a year page.
+             const selectionKey = 'top2000_playlist_selection_' + service;
+             const saved = sessionStorage.getItem(selectionKey);
+             sessionStorage.removeItem(selectionKey);
+             let selection = processedSongs;
+             let playlistYear = selectedYear;
+             if (saved) {
+                 const { year, ids } = JSON.parse(saved) as { year: string; ids: string[] };
+                 const catalog = new Map(songs.map(song => [song.id, song]));
+                 selection = ids.map(id => catalog.get(id)).filter((song): song is SongData => Boolean(song));
+                 playlistYear = year;
+             }
+
              // Clean URL
              window.location.hash = '';
              setStreamingSetupService(null);
 
              // Auto Create Playlist
-             if (processedSongs.length > 0) {
+             if (selection.length > 0) {
                  setIsCreatingPlaylist(true);
-                 setPlaylistProgress({ current: 0, total: processedSongs.length });
+                 setPlaylistProgress({ current: 0, total: selection.length });
                  setPlaylistResult(null);
                  
                  // Setup abort controller
@@ -253,20 +285,20 @@ const App: React.FC = () => {
 
                  (async () => {
                     try {
-                        const yearLabel = selectedYear === 'all-time' ? 'Allertijden' : selectedYear;
+                        const yearLabel = playlistYear === 'all-time' ? 'Allertijden' : playlistYear;
                         const playlistName = `Top 2000 ${yearLabel} - ${new Date().toLocaleDateString('nl-NL')}`;
                         
                         let result;
                         if (service === 'spotify') {
                              result = await createSpotifyPlaylist(
-                                processedSongs, 
+                                selection,
                                 playlistName, 
                                 (c, t) => setPlaylistProgress({ current: c, total: t }),
                                 abortController.current?.signal
                              );
                         } else if (service === 'youtube') {
                              result = await createYouTubePlaylist(
-                                processedSongs, 
+                                selection,
                                 playlistName, 
                                 (c, t) => setPlaylistProgress({ current: c, total: t }),
                                 abortController.current?.signal
@@ -293,7 +325,7 @@ const App: React.FC = () => {
         window.history.replaceState(null, '', window.location.pathname);
     }
 
-  }, [processedSongs, selectedYear, loading]);
+  }, [processedSongs, selectedYear, loading, songs]);
 
   useEffect(() => {
     let active = true;
@@ -355,16 +387,27 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (!songs.length) return;
-    const links = [
-      ['site-menu', () => setIsMenuOpen(true)],
-      ['site-home', () => { setSearchQuery(''); setSelectedYear('all-time'); window.scrollTo(0, 0); }],
-      ['site-search', () => {
+    const actions: [string, () => void][] = [
+      ['#site-search', () => {
         searchInputRef.current?.focus({ preventScroll: true });
         searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }],
-    ] as const;
-    const cleanup = links.map(([id, action]) => {
-      const link = document.getElementById(id);
+    ];
+    if (!chart) {
+      const home = () => {
+        setSearchQuery('');
+        setDebouncedSearchQuery('');
+        setSelectedSong(null);
+        setSelectedYear('all-time');
+        setIsFilterActive(false);
+        window.history.replaceState(null, '', '/');
+        window.scrollTo(0, 0);
+      };
+      actions.push(['#site-home', home], ['#site-drawer a[href="/"]', home],
+        ['#site-drawer a[href="/over-de-lijst"]', () => setIsHowItWorksOpen(true)]);
+    }
+    const cleanup = actions.map(([selector, action]) => {
+      const link = document.querySelector<HTMLElement>(selector);
       const click = (event: MouseEvent) => {
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
@@ -373,29 +416,20 @@ const App: React.FC = () => {
       link?.addEventListener('click', click);
       return () => link?.removeEventListener('click', click);
     });
-    document.getElementById('site-menu')?.setAttribute('aria-label', 'Open menu');
     return () => cleanup.forEach(remove => remove());
-  }, [songs]);
+  }, [songs, chart]);
 
   React.useLayoutEffect(() => {
     const intro = document.getElementById('archive-intro');
     if (intro) intro.hidden = Boolean(debouncedSearchQuery);
-    const featured = document.getElementById('featured-edition') as HTMLAnchorElement | null;
-    if (featured) {
-      featured.href = yearPath(featuredYear);
-      featured.textContent = 'Top 2000 ' + featuredYear;
-    }
-    const edition = document.getElementById('selected-edition') as HTMLAnchorElement | null;
-    if (edition) {
-      edition.hidden = selectedYear === 'all-time';
-      edition.textContent = 'Jaarlijst ' + selectedYear;
-      edition.href = yearPath(selectedYear);
-    }
-  }, [debouncedSearchQuery, featuredYear, selectedYear]);
+  }, [debouncedSearchQuery]);
 
-  useEffect(() => {
-    document.getElementById('site-menu')?.setAttribute('aria-expanded', String(isMenuOpen));
-  }, [isMenuOpen]);
+  function changeYear(year: string) {
+    if (!chart) { setSelectedYear(year); return; }
+    const url = new URL(year === 'all-time' ? '/allertijden' : yearPath(year), window.location.origin);
+    if (searchQuery.trim()) url.searchParams.set('q', searchQuery.trim());
+    window.location.assign(url.href);
+  }
 
   const toggleShare = useCallback(() => { setIsShareOpen(prev => !prev); setIsDownloadOpen(false); }, []);
   const toggleDownload = useCallback(() => { setIsDownloadOpen(prev => !prev); setIsShareOpen(false); }, []);
@@ -503,87 +537,27 @@ const App: React.FC = () => {
     }
   };
 
-  const handleStreamingSetupAuth = useCallback(async () => {
-    if (!streamingSetupService) return;
-    // Just trigger auth, logic handled in modal or service
-  }, [streamingSetupService]);
+  function rememberPlaylistSelection() {
+    sessionStorage.setItem('top2000_playlist_selection_' + streamingSetupService, JSON.stringify({
+      year: selectedYear,
+      ids: processedSongs.map(song => song.id),
+    }));
+  }
 
+  const Content = chart ? 'div' : 'main';
   return (
-    <div className="min-h-screen bg-[#f3f4f6] font-sans flex flex-col">
+    <div className={chart ? 'font-sans' : 'min-h-screen bg-[#f3f4f6] font-sans flex flex-col'}>
       
-      {isMenuOpen && (
-          <div className="fixed inset-0 z-50 flex">
-              <div className="fixed inset-0 bg-black/50" onClick={() => setIsMenuOpen(false)}></div>
-              <div className="relative bg-[#e60028] w-72 h-full text-white p-6 shadow-xl animate-slide-in-left flex flex-col">
-                  <button onClick={() => setIsMenuOpen(false)} className="mb-8 font-bold text-xl flex items-center gap-2">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                      Sluiten
-                  </button>
-                  
-                  <div className="flex-1 overflow-y-auto py-4">
-                      <nav className="space-y-2">
-                          <button 
-                              onClick={() => { 
-                                  setIsMenuOpen(false); 
-                                  setSearchQuery(''); 
-                                  setSelectedYear('all-time'); 
-                                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }} 
-                              className="block w-full text-left py-3 px-4 hover:bg-white/10 rounded transition font-medium"
-                          >
-                              Home
-                          </button>
-                          <button 
-                              onClick={() => { 
-                                  setIsMenuOpen(false);
-                                  newsFeedRef.current?.scrollIntoView({ behavior: 'smooth' });
-                              }} 
-                              className="block w-full text-left py-3 px-4 hover:bg-white/10 rounded transition font-medium"
-                          >
-                              Nieuws
-                          </button>
-                          
-                          <div className="h-px bg-white/20 my-2 mx-4"></div>
-                          
-                          <button 
-                              onClick={() => { 
-                                  setIsMenuOpen(false);
-                                  setIsHowItWorksOpen(true);
-                              }} 
-                              className="block w-full text-left py-3 px-4 hover:bg-white/10 rounded transition font-medium"
-                          >
-                              Hoe werkt het?
-                          </button>
-                      </nav>
-                  </div>
-
-                  <div className="mt-auto pt-6 border-t border-white/20 text-white/80 text-sm">
-                       <div className="flex items-center justify-center gap-4 mb-4">
-                          <a href="https://github.com/jeffreymooiweer/Top-2000-Alltime" target="_blank" rel="noopener noreferrer" className="opacity-80 hover:opacity-100 transition" aria-label="Bekijk broncode op GitHub">
-                              <img src={`${import.meta.env.BASE_URL}Image/GitHub-Emblem.png`} alt="GitHub" className="h-6 w-auto" width="24" height="24" />
-                          </a>
-                          <a href="https://vercel.com/" target="_blank" rel="noopener noreferrer" className="opacity-80 hover:opacity-100 transition" aria-label="Gehost op Vercel">
-                              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-6 w-6"><path d="M12 3 24 21H0z" /></svg>
-                          </a>
-                       </div>
-                       <p className="text-xs whitespace-nowrap">© 2025 Top 2000 Allertijden - <a href="https://mooiweer.me" target="_blank" rel="noopener noreferrer" className="hover:text-white underline decoration-white/30 hover:decoration-white transition">mooiweer.me</a></p>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      <main className="max-w-6xl mx-auto md:px-4 flex-grow w-full">
-      
-
+      <Content className={chart ? 'w-full' : 'max-w-6xl mx-auto md:px-4 flex-grow w-full'}>
         {/* RSS Feed Section */}
-        {!debouncedSearchQuery && (
-          <div ref={newsFeedRef}>
+        {!chart && !debouncedSearchQuery && (
+          <div id="nieuws" ref={newsFeedRef} className="news-anchor">
             <NewsFeed />
           </div>
         )}
 
         {/* Promo Buttons Section */}
-        {!debouncedSearchQuery && (
+        {!chart && !debouncedSearchQuery && (
             <div className="mb-8 flex flex-col items-center bg-transparent">
                 <h3 className="text-gray-900 text-lg font-bold mb-4 uppercase tracking-wider drop-shadow-md text-center px-4">
                     Beluister hier de lijst op je favoriete streamingdienst
@@ -648,7 +622,7 @@ const App: React.FC = () => {
                 {/* Row 1: Title and Action Buttons */}
                 <div className="flex justify-between items-start">
                      <h2 className="text-white text-3xl font-bold brand-font leading-none uppercase drop-shadow-md">
-                         NPO Radio 2<br/>Top 2000
+                         {chart ? 'De ranglijst' : <>NPO Radio 2<br/>Top 2000</>}
                      </h2>
                      <div className={`flex gap-2 relative ${isDownloadOpen || isShareOpen ? 'z-[45]' : 'z-30'}`}>
                          {/* Download Button */}
@@ -767,7 +741,7 @@ const App: React.FC = () => {
                         {/* Invisible Select overlay for native behavior */}
                         <select 
                             value={selectedYear} 
-                            onChange={(e) => setSelectedYear(e.target.value)}
+                            onChange={(e) => changeYear(e.target.value)}
                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-black"
                             aria-label="Kies jaar"
                         >
@@ -799,6 +773,7 @@ const App: React.FC = () => {
                      <input 
                          ref={searchInputRef}
                          id="searchInput"
+                         aria-label="Zoek een artiest of nummer"
                          type="text"
                          className="flex-1 px-5 text-gray-900 placeholder-gray-500 bg-white h-full outline-none text-lg"
                          placeholder="Zoeken" 
@@ -829,7 +804,7 @@ const App: React.FC = () => {
                         </div>
 
                         {processedSongs.length ? (
-                            <RankedList songs={processedSongs} year={selectedYear} newcomers={isFilterActive} onSelect={handleSelectSong} />
+                            <RankedList archiveWindow={chart && !debouncedSearchQuery && !isFilterActive ? chart : undefined} songs={processedSongs} year={selectedYear} newcomers={isFilterActive} onSelect={handleSelectSong} />
                         ) : (
                             <div className="text-center py-10 text-white/60">
                                 {debouncedSearchQuery 
@@ -847,12 +822,7 @@ const App: React.FC = () => {
 
         </div>
 
-      </main>
-
-      <footer className="mt-12 bg-black py-12 text-center text-white/50 text-sm">
-           <p>Top 2000 Allertijden is een onafhankelijk project van Jeffrey Mooiweer.</p>
-           <a className="text-white underline" href="/over-de-lijst">Bronnen en puntentelling</a>
-      </footer>
+      </Content>
 
       {selectedSong && (
         <Suspense fallback={
@@ -877,7 +847,7 @@ const App: React.FC = () => {
         <StreamingSetupModal
           service={streamingSetupService}
           onClose={() => setStreamingSetupService(null)}
-          onAuthenticated={handleStreamingSetupAuth}
+          onBeforeAuth={rememberPlaylistSelection}
         />
       )}
 

@@ -4,13 +4,14 @@ import { initiateSpotifyAuth, initiateYouTubeAuth } from '../services/streamingS
 interface StreamingSetupModalProps {
   service: 'spotify' | 'youtube';
   onClose: () => void;
-  onAuthenticated: () => void;
+  onBeforeAuth: () => void;
 }
 
-const StreamingSetupModal: React.FC<StreamingSetupModalProps> = memo(({ service, onClose }) => {
+const StreamingSetupModal: React.FC<StreamingSetupModalProps> = memo(({ service, onClose, onBeforeAuth }) => {
   
   const handleAuthenticate = async () => {
     try {
+      onBeforeAuth();
       if (service === 'spotify') {
         await initiateSpotifyAuth();
       } else {
