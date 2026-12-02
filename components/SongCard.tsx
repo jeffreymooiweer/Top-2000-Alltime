@@ -32,7 +32,7 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
   } else {
       const diff = previousRank - rank;
       if (diff > 0) {
-          statusBg = "bg-[#22c55e]"; // Green
+          statusBg = "bg-[#15803d]"; // Green
           statusText = `+${diff}`;
       } else if (diff < 0) {
           statusBg = "bg-[#d00018]"; // Red
@@ -109,17 +109,17 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
                 {/* Text */}
                 <div className="flex-1 min-w-0 pr-8">
                     <h3 className="text-black font-bold text-base md:text-lg truncate group-hover:text-[#d00018] transition-colors">
-                      <a href={artistPath(song.artist)} onClick={event => event.stopPropagation()}>{song.artist}</a>
+                      <a className="block min-h-6 leading-6 truncate" href={artistPath(song.artist)} onClick={event => event.stopPropagation()}>{song.artist}</a>
                     </h3>
                     <p className="text-gray-600 text-sm md:text-base truncate">
-                      <a href={songPath(song)} onClick={event => {
+                      <a className="block min-h-6 leading-6 truncate" aria-label={`${song.title} van ${song.artist}`} href={songPath(song)} onClick={event => {
                         event.stopPropagation();
                         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
                         event.preventDefault();
                         handleClick();
                       }}>{song.title}</a>
                     </p>
-                    <p className="text-gray-400 text-xs mt-1">Score: {song.totalScore?.toLocaleString('nl-NL')}</p>
+                    <p className="text-gray-600 text-xs mt-1">Score: {song.totalScore?.toLocaleString('nl-NL')}</p>
                 </div>
 
                 {/* Right Icon */}

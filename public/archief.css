@@ -47,7 +47,7 @@
 .archive-banner::before { content: ""; z-index: -1; position: absolute; inset: 0; background: url("/Image/radio-header.svg") center/cover no-repeat; opacity: .48; pointer-events: none; }
 .archive-banner h1 { margin: .55rem 0 0; max-width: 28ch; font: 700 clamp(2.15rem,5.3vw,3.9rem)/1.08 var(--display); letter-spacing: -.025em; color: white; overflow-wrap: anywhere; }
 .crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .55rem; font-size: .83rem; line-height: 1.4; font-weight: 550; color: #fff1f3; }
-.crumbs a, .archive-intro a { color: white; text-underline-offset: .15em; }
+.crumbs a, .archive-intro a { color: white; text-decoration: underline; text-underline-offset: .15em; }
 .crumbs [aria-hidden] { opacity: .65; }
 .archive-intro { max-width: 64ch; margin: .8rem 0 0; font-size: clamp(1rem,1.5vw,1.13rem); line-height: 1.52; color: white; }
 .archive-copy { background: #fff; padding: clamp(1.1rem,4vw,3rem) clamp(1rem,4vw,3.6rem) clamp(1.8rem,4vw,3.2rem); }
@@ -157,6 +157,7 @@
 .foot-brand img { width: 7rem; height: 3rem; object-fit: contain; }
 .archive-foot nav { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .6rem 0; }
 .archive-foot a { color: #fff; text-decoration: none; }
+.archive-foot p a { text-decoration: underline; text-underline-offset: .15em; }
 .archive-foot a:hover { text-decoration: underline; }
 .archive-foot nav a { padding-block: .35rem; font-size: .93rem; font-weight: 600; }
 .archive-foot p { margin: .7rem 0 0; color: #d3cad5; font-size: .84rem; }

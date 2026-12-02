@@ -47,9 +47,9 @@ const NewsFeed: React.FC = memo(() => {
     <section className="mb-8 animate-fade-in">
       <div className="flex items-center gap-3 mb-4 px-4 md:px-0">
         <div className="h-8 w-1 bg-[#d00018]"></div>
-        <h3 className="text-2xl font-bold brand-font uppercase text-gray-800">
+        <h2 className="text-2xl font-bold brand-font uppercase text-gray-800">
           NPO Radio 2 <span className="text-[#d00018]">Nieuws</span>  <span className="italic text-gray-800"> #TOP2000</span>
-        </h3>
+        </h2>
       </div>
 
       {loading ? (
@@ -84,10 +84,10 @@ const NewsFeed: React.FC = memo(() => {
             </div>
             
             <div className="p-5 flex-1 flex flex-col">
-              <span className="text-xs text-gray-400 font-mono mb-2 block">{item.pubDate}</span>
-              <h4 className="font-bold text-lg leading-tight text-gray-900 group-hover:text-[#d00018] transition-colors mb-2 brand-font">
+              <span className="text-xs text-gray-600 font-mono mb-2 block">{item.pubDate}</span>
+              <h3 className="font-bold text-lg leading-tight text-gray-900 group-hover:text-[#d00018] transition-colors mb-2 brand-font">
                 {item.title}
-              </h4>
+              </h3>
               <p className="text-gray-600 text-sm line-clamp-3 flex-1">
                 {item.description}
               </p>

@@ -62,7 +62,7 @@ export function layout(index, path, { title, heading, description, intro = '', b
     <div class="fallback-filters"><h2>De ranglijst</h2><a class="fallback-year" href="/jaarlijsten">Jaar <strong>${chart.year === 'all-time' ? 'Allertijden' : escape(chart.year)}</strong><span aria-hidden="true">⌄</span></a>
       <form class="archive-search" action="/zoeken" role="search"><label for="fallback-search">Zoek een artiest of nummer</label><div><input id="fallback-search" name="q" type="search" placeholder="Zoeken" required><button>Zoeken</button></div></form></div>
     <div class="fallback-results"><p>${escape(chart.range)}</p>${chart.pager}${chart.cards}${chart.pager}</div></section><div id="root" data-chart-year="${escape(chart.year)}" data-chart-start="${chart.start}" data-chart-count="${chart.count}"></div>` : '';
-  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#e60028">${head}<link rel="icon" sizes="192x192" href="/Image/top2000-icon-192.png"><link rel="preload" href="/fonts/oswald-latin-v57.woff2" as="font" type="font/woff2" crossorigin>${chartAssets}<link rel="stylesheet" href="/archief.css?v=2"></head><body class="archive-page"><a class="skip" href="#inhoud">Naar de inhoud</a>${header(index.featured,path)}<main id="inhoud" class="archive-stage"><header class="archive-banner${artwork ? ' record-banner' : ''}"><nav class="crumbs" aria-label="Kruimelpad">${breadcrumbs.join('<span aria-hidden="true">/</span>')}</nav>${artwork}<h1>${escape(heading)}</h1>${intro ? '<p class="archive-intro">'+intro+'</p>' : ''}</header><div class="archive-copy${chart ? ' chart-context' : ''}">${body}</div>${player}</main>${footer()}</body></html>`;
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#e60028">${head}<link rel="icon" sizes="192x192" href="/Image/top2000-icon-192.png"><link rel="preload" href="/fonts/oswald-latin-v57.woff2" as="font" type="font/woff2" crossorigin>${chartAssets}<link rel="stylesheet" href="/archief.css?v=3"></head><body class="archive-page"><a class="skip" href="#inhoud">Naar de inhoud</a>${header(index.featured,path)}<main id="inhoud" class="archive-stage"><header class="archive-banner${artwork ? ' record-banner' : ''}"><nav class="crumbs" aria-label="Kruimelpad">${breadcrumbs.join('<span aria-hidden="true">/</span>')}</nav>${artwork}<h1>${escape(heading)}</h1>${intro ? '<p class="archive-intro">'+intro+'</p>' : ''}</header><div class="archive-copy${chart ? ' chart-context' : ''}">${body}</div>${player}</main>${footer()}</body></html>`;
 }
 
 export function table(headings, rows) {
@@ -74,7 +74,7 @@ export function coverImage(song, media, size = 160) {
   if (!original) return '<span class="cover-disc" aria-hidden="true"></span>';
   const thumbnail = coverThumbnail(original, size);
   const fallback = thumbnail === original ? '' : ` data-original="${escape(original)}" onerror="this.onerror=null;this.src=this.dataset.original"`;
-  return `<img src="${escape(thumbnail)}"${fallback} width="${size}" height="${size}" loading="lazy" decoding="async" alt="">`;
+  return `<img src="${escape(thumbnail)}"${fallback} width="${size}" height="${size}" loading="lazy" fetchpriority="low" decoding="async" alt="">`;
 }
 
 export function musicCards(songs, year, mediaFor = () => null) {
