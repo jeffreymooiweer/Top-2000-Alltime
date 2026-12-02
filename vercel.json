@@ -21,10 +21,137 @@
   "headers": [
     {
       "source": "/media/:file",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "api.top2000allertijden.nl"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "q"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "weergave"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/allertijden",
+      "destination": "/api/index?endpoint=allertijden"
+    },
+    {
+      "source": "/allertijden/:path*",
+      "destination": "/api/index?endpoint=allertijden/:path*"
+    },
+    {
+      "source": "/top-2000",
+      "destination": "/api/index?endpoint=top-2000"
+    },
+    {
+      "source": "/top-2000/:path*",
+      "destination": "/api/index?endpoint=top-2000/:path*"
+    },
+    {
+      "source": "/artiesten",
+      "destination": "/api/index?endpoint=artiesten"
+    },
+    {
+      "source": "/artiesten/:path*",
+      "destination": "/api/index?endpoint=artiesten/:path*"
+    },
+    {
+      "source": "/artiest",
+      "destination": "/api/index?endpoint=artiest"
+    },
+    {
+      "source": "/artiest/:path*",
+      "destination": "/api/index?endpoint=artiest/:path*"
+    },
+    {
+      "source": "/nummer",
+      "destination": "/api/index?endpoint=nummer"
+    },
+    {
+      "source": "/nummer/:path*",
+      "destination": "/api/index?endpoint=nummer/:path*"
+    },
+    {
+      "source": "/sitemaps",
+      "destination": "/api/index?endpoint=sitemaps"
+    },
+    {
+      "source": "/sitemaps/:path*",
+      "destination": "/api/index?endpoint=sitemaps/:path*"
+    },
+    {
+      "source": "/jaarlijsten",
+      "destination": "/api/index?endpoint=jaarlijsten"
+    },
+    {
+      "source": "/statistieken",
+      "destination": "/api/index?endpoint=statistieken"
+    },
+    {
+      "source": "/over-de-lijst",
+      "destination": "/api/index?endpoint=over-de-lijst"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/index?endpoint=sitemap.xml"
+    },
+    {
+      "source": "/zoeken",
+      "destination": "/api/index?endpoint=zoeken"
+    },
     {
       "source": "/api/:path*",
       "destination": "/api/index?endpoint=:path*"
@@ -56,6 +183,92 @@
     {
       "source": "/analyze",
       "destination": "/api/index?endpoint=analyze"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "top-2000-alltime.vercel.app"
+        }
+      ],
+      "destination": "https://top2000allertijden.nl/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "year",
+          "value": "(?<bookmark>.+)"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "song"
+        },
+        {
+          "type": "query",
+          "key": "q"
+        },
+        {
+          "type": "query",
+          "key": "weergave"
+        },
+        {
+          "type": "query",
+          "key": "code"
+        },
+        {
+          "type": "query",
+          "key": "error"
+        }
+      ],
+      "destination": "/api/legacy?year=:bookmark",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "song",
+          "value": "(?<bookmark>.+)"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "year"
+        },
+        {
+          "type": "query",
+          "key": "q"
+        },
+        {
+          "type": "query",
+          "key": "weergave"
+        },
+        {
+          "type": "query",
+          "key": "code"
+        },
+        {
+          "type": "query",
+          "key": "error"
+        }
+      ],
+      "destination": "/api/legacy?song=:bookmark",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
     }
   ]
 }

@@ -1,8 +1,9 @@
+import ArchiveHero from './components/ArchiveHero';
 
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { SongData } from './types';
 import { API_BASE } from './services/api';
-import { exportToExcel, exportToPDF, exportForTransfer } from './services/exportService';
+import { announcedEdition, homeDescription, homeTitle, siteOrigin, songPath, withArchivePaths, yearPath } from './utils/archivePaths.js';
 import { cleanCatalogSong } from './utils/textUtils.js';
 import {
   createSpotifyPlaylist,
@@ -29,7 +30,8 @@ const CACHE_TIME_KEY = 'top2000_timestamp_media_v1';
 const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 
 const App: React.FC = () => {
-  const [songs, setSongs] = useState<SongData[]>([]);
+  const [catalogSongs, setSongs] = useState<SongData[]>([]);
+  const songs = useMemo<SongData[]>(() => withArchivePaths(catalogSongs), [catalogSongs]);
   const [loading, setLoading] = useState(true);
   const [loadingStatus, setLoadingStatus] = useState("Verbinding maken met Wikipedia...");
   const [selectedSong, setSelectedSong] = useState<SongData | null>(null);
@@ -58,7 +60,7 @@ const App: React.FC = () => {
   const observerTarget = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const oauthError = useRef(new URLSearchParams(window.location.search).get("error"));
-  const initialUrlProcessed = useRef(false);
+  const [urlReady, setUrlReady] = useState(false);
   const abortController = useRef<AbortController | null>(null);
   
   // Sticky Nav State
@@ -150,118 +152,57 @@ const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Generate available years list based on data
   const availableYears = useMemo(() => {
-    if (songs.length === 0) return [];
-    const years = Object.keys(songs[0].rankings)
-        .filter(k => !isNaN(parseInt(k)))
-        .sort((a, b) => parseInt(b) - parseInt(a));
-    return years;
+    const years = new Set<string>(songs.flatMap(song => Object.keys(song.rankings)));
+    return [...years].filter(year => /^\d{4}$/.test(year)).sort().reverse();
+  }, [songs]);
+  const featuredYear = Math.max(announcedEdition, Number(availableYears[0]) || 0);
+
+  React.useLayoutEffect(() => {
+    if (songs.length) document.getElementById('initial-chart')?.remove();
   }, [songs]);
 
-  // SEO & Deep Linking: Restore state from URL on load
   useEffect(() => {
-    if (loading || songs.length === 0 || initialUrlProcessed.current) return;
-
+    if (loading || !songs.length || urlReady) return;
     const params = new URLSearchParams(window.location.search);
-    
-    // Restore Year
-    const yearParam = params.get('year');
-    if (yearParam) {
-        if (yearParam === 'all-time' || availableYears.includes(yearParam)) {
-             setSelectedYear(yearParam);
-        }
-    }
+    const year = params.get('year');
+    const query = params.get('q') || '';
+    if (year && availableYears.includes(year)) setSelectedYear(year);
+    setSearchQuery(query);
+    setDebouncedSearchQuery(query);
+    setSelectedSong(songs.find(song => song.id === params.get('song')) || null);
+    setUrlReady(true);
+  }, [loading, songs, availableYears, urlReady]);
 
-    // Restore Search
-    const searchParam = params.get('q');
-    if (searchParam) {
-        setSearchQuery(searchParam);
-    }
-
-    // Restore Selected Song (Modal)
-    const songId = params.get('song');
-    if (songId) {
-        const song = songs.find(s => s.id === songId);
-        if (song) {
-            setSelectedSong(song);
-        }
-    }
-    
-    initialUrlProcessed.current = true;
-  }, [loading, songs, availableYears]);
-
-  // SEO & Deep Linking: Update URL and Meta tags when state changes
   useEffect(() => {
-      // Don't update URL during initial load phase or if we haven't processed the initial URL yet
-      if (loading || !initialUrlProcessed.current) return;
+    if (!urlReady) return;
+    const params = new URLSearchParams(window.location.search);
+    if (selectedYear === 'all-time') params.delete('year');
+    else params.set('year', selectedYear);
+    if (debouncedSearchQuery) params.set('q', debouncedSearchQuery);
+    else params.delete('q');
+    if (selectedSong) params.set('song', selectedSong.id);
+    else params.delete('song');
+    if (selectedSong || selectedYear !== 'all-time') params.set('weergave', 'interactief');
+    else params.delete('weergave');
 
-      const params = new URLSearchParams(window.location.search);
-      let title = "Top 2000 Allertijden - NPO Radio 2 - De Complete Lijst & Statistieken";
-      
-      // Update Params & Title based on Year
-      if (selectedYear !== 'all-time') {
-          params.set('year', selectedYear);
-          title = `Top 2000 van ${selectedYear} - Top 2000 Allertijden`;
-      } else {
-          params.delete('year');
-      }
+    const query = params.toString();
+    const search = query ? '?' + query : '';
+    if (window.location.search !== search) window.history.replaceState(null, '', window.location.pathname + search + window.location.hash);
 
-      // Update Params & Title based on Search
-      if (debouncedSearchQuery) {
-          params.set('q', debouncedSearchQuery);
-          title = `Zoeken: ${debouncedSearchQuery} - Top 2000 Allertijden`;
-      } else {
-          params.delete('q');
-      }
-
-      // Update Params & Title based on Selected Song
-      if (selectedSong) {
-          params.set('song', selectedSong.id);
-          title = `${selectedSong.title} - ${selectedSong.artist} | Top 2000 Statistieken`;
-      } else {
-          params.delete('song');
-      }
-
-      // Apply URL (using replaceState to keep history clean)
-      const newUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
-      
-      // Avoid infinite loop or unnecessary updates
-      if (window.location.search !== `?${params.toString()}`) {
-          window.history.replaceState(null, '', newUrl);
-      }
-      
-      document.title = title;
-
-      // Update Meta Description
-      const metaDescription = document.querySelector('meta[name="description"]');
-      const ogTitle = document.querySelector('meta[property="og:title"]');
-      const ogDesc = document.querySelector('meta[property="og:description"]');
-      const twitterTitle = document.querySelector('meta[property="twitter:title"]');
-      const twitterDesc = document.querySelector('meta[property="twitter:description"]');
-
-      if (metaDescription) {
-          if (selectedSong) {
-             const desc = `Bekijk de statistieken en historie van ${selectedSong.title} door ${selectedSong.artist} in de Top 2000 Allertijden.`;
-             metaDescription.setAttribute('content', desc);
-             if (ogDesc) ogDesc.setAttribute('content', desc);
-             if (twitterDesc) twitterDesc.setAttribute('content', desc);
-             
-             if (ogTitle) ogTitle.setAttribute('content', title);
-             if (twitterTitle) twitterTitle.setAttribute('content', title);
-
-          } else {
-             const desc = "Bekijk de volledige Top 2000 Allertijden lijst van NPO Radio 2. Zoek nummers, bekijk statistieken per jaar, exporteer naar Spotify of YouTube.";
-             metaDescription.setAttribute('content', desc);
-             if (ogDesc) ogDesc.setAttribute('content', desc);
-             if (twitterDesc) twitterDesc.setAttribute('content', desc);
-
-             if (ogTitle) ogTitle.setAttribute('content', "Top 2000 Allertijden - De Complete Lijst & Statistieken");
-             if (twitterTitle) twitterTitle.setAttribute('content', "Top 2000 Allertijden - De Complete Lijst");
-          }
-      }
-
-  }, [loading, selectedYear, debouncedSearchQuery, selectedSong]);
+    const yearView = selectedYear !== 'all-time';
+    const title = selectedSong ? selectedSong.title + ' van ' + selectedSong.artist + ' in de Top 2000'
+      : debouncedSearchQuery ? 'Zoeken naar ' + debouncedSearchQuery + ' | Top 2000 Allertijden'
+      : yearView ? 'Top 2000 ' + selectedYear + ' | Top 2000 Allertijden' : homeTitle;
+    const description = selectedSong ? 'Alle Top 2000-noteringen van ' + selectedSong.title + ' van ' + selectedSong.artist + '.'
+      : yearView ? 'Bekijk de Top 2000 van ' + selectedYear + ' met alle nummers en hun posities.' : homeDescription;
+    const canonical = siteOrigin + (selectedSong ? songPath(selectedSong) : yearView ? yearPath(selectedYear) : '/');
+    document.title = title;
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href',canonical);
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content',canonical);
+    document.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"]').forEach(tag => tag.setAttribute('content', title));
+    document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]').forEach(tag => tag.setAttribute('content', description));
+  }, [urlReady, selectedYear, debouncedSearchQuery, selectedSong]);
 
   // Filter and Sort Songs based on Search AND Selected Year
   const processedSongs = useMemo(() => {
@@ -581,11 +522,11 @@ const App: React.FC = () => {
     try {
       switch (type) {
         case 'Excel':
-          exportToExcel(processedSongs, selectedYear);
+          (await import('./services/exportService')).exportToExcel(processedSongs, selectedYear);
           setIsDownloadOpen(false);
           break;
         case 'PDF':
-          exportToPDF(processedSongs, selectedYear);
+          (await import('./services/exportService')).exportToPDF(processedSongs, selectedYear);
           setIsDownloadOpen(false);
           break;
         case 'Spotify':
@@ -595,7 +536,7 @@ const App: React.FC = () => {
           await handleStreamingExport('youtube');
           break;
         case 'Transfer':
-          exportForTransfer(processedSongs);
+          (await import('./services/exportService')).exportForTransfer(processedSongs);
           setIsDownloadOpen(false);
           break;
         default:
@@ -745,7 +686,7 @@ const App: React.FC = () => {
                 </button>
                 <div className="cursor-pointer" onClick={() => { setSearchQuery(''); setSelectedYear('all-time'); window.scrollTo(0,0); }}>
                    <img 
-                    src={`${import.meta.env.BASE_URL}Image/top2000.png`} 
+                    src={`${import.meta.env.BASE_URL}Image/top2000-header.webp`}
                     alt="Top 2000 Logo" 
                     className="h-16 w-auto object-contain py-1"
                     loading="eager"
@@ -764,40 +705,7 @@ const App: React.FC = () => {
 
       <main className="max-w-6xl mx-auto md:px-4 flex-grow w-full">
       
-        {!debouncedSearchQuery && (
-            <div 
-                className="relative flex flex-col justify-center min-h-[400px] p-10 overflow-hidden"
-                style={{
-                    background: 'linear-gradient(295deg, rgb(217, 21, 27) 11%, rgb(156, 27, 33) 100%)'
-                }}
-            >
-                 <div 
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                        background: 'url("https://www.nporadio2.nl/svg/header-large.svg") center center / cover no-repeat'
-                    }}
-                 ></div>
-                 
-                 <div className="relative z-10 max-w-xl">
-                        <img 
-                            src={`${import.meta.env.BASE_URL}Image/NPO_Radio_2_Top_2000_logo.png`} 
-                            alt="NPO Radio 2 Top 2000"
-                            className="max-w-[240px] md:max-w-[350px] -my-12 mb-2 drop-shadow-2xl"
-                            loading="eager"
-                            fetchPriority="high"
-                            width="350"
-                            height="175"
-                        />
-
-                         <h2 className="text-2xl md:text-4xl font-bold text-white mb-8 brand-font leading-tight drop-shadow-md">
-                             De ultieme lijst gebaseerd op historische data.
-                         </h2>
-                         <button onClick={() => searchInputRef.current?.scrollIntoView({behavior: 'smooth'})} className="bg-white text-[#d00018] px-8 py-3 font-bold uppercase tracking-wider hover:bg-gray-100 transition rounded shadow-lg border-2 border-transparent hover:border-white">
-                             BEKIJK DE LIJST
-                         </button>
-                 </div>
-            </div>
-        )}
+        <ArchiveHero featuredYear={featuredYear} selectedYear={selectedYear} showIntro={!debouncedSearchQuery} />
 
         {/* RSS Feed Section */}
         {!debouncedSearchQuery && (
@@ -866,7 +774,7 @@ const App: React.FC = () => {
         <div className={`bg-gradient-to-b from-[#9a1a1a] to-[#2b0505] min-h-screen ${debouncedSearchQuery ? 'rounded-t-xl' : 'rounded-t-none'} overflow-visible shadow-2xl relative pb-10`}>
             
             {/* Header / Controls Section */}
-            <div ref={filtersRef} className="px-4 pt-8 pb-4 space-y-4">
+            <div id="ranglijst" ref={filtersRef} style={{scrollMarginTop: 72}} className="px-4 pt-8 pb-4 space-y-4">
                 
                 {/* Row 1: Title and Action Buttons */}
                 <div className="flex justify-between items-start">
@@ -1110,10 +1018,8 @@ const App: React.FC = () => {
       </main>
 
       <footer className="mt-12 bg-black py-12 text-center text-white/50 text-sm">
-           <div className="flex justify-center items-center gap-2 mb-4 opacity-50 grayscale hover:grayscale-0 transition">
-              <span className="font-bold">NPO</span> Radio 2 Top 2000
-           </div>
-           <p>© 2024 NPO Radio 2. Allertijden Calculator.</p>
+           <p>Top 2000 Allertijden is een onafhankelijk project van Jeffrey Mooiweer.</p>
+           <a className="text-white underline" href="/over-de-lijst">Bronnen en puntentelling</a>
       </footer>
 
       {selectedSong && (

@@ -1,0 +1,56 @@
+.archive {
+  margin: 0;
+  background: #f7f7f8;
+  color: #191b22;
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+}
+.archive *, .archive *::before, .archive *::after { box-sizing: border-box; }
+.archive a { color: #a60022; text-decoration: underline; text-underline-offset: .17em; }
+.archive a:hover { color: #730018; }
+.archive :focus-visible { outline: 3px solid #1685ba; outline-offset: 3px; }
+.archive .skip { position: absolute; left: 1rem; top: -5rem; background: white; z-index: 5; padding: .5rem; }
+.archive .skip:focus { top: .5rem; }
+.mast { background: #c90027; color: white; }
+.mast > div { max-width: 64rem; margin: auto; padding: 1rem clamp(1rem, 3vw, 2.5rem); display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 2rem; }
+.archive .mast a { color: white; text-decoration: none; }
+.mast > div > a { font-size: 1.4rem; font-weight: 850; letter-spacing: -.04em; }
+.archive-nav, .archive .links, .letters, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.archive-nav { font-size: .95rem; font-weight: 650; }
+.archive-nav a:hover { text-decoration: underline; }
+.archive-main { max-width: 64rem; min-height: 65vh; margin: auto; padding: 1rem clamp(1rem, 3vw, 2.5rem) 3rem; }
+.archive h1, .archive h2 { font-family: inherit; letter-spacing: -.035em; line-height: 1.12; color: #181a21; font-weight: 800; }
+.archive h1 { margin: 1.2rem 0 .6rem; font-size: clamp(2rem, 5vw, 3.35rem); }
+.archive h2 { margin: 2rem 0 .7rem; font-size: clamp(1.35rem, 3vw, 1.9rem); }
+.archive p { max-width: 76ch; margin: .8rem 0; }
+.archive .lead { font-size: clamp(1.08rem, 2.5vw, 1.3rem); color: #353945; }
+.crumbs { color: #565c6a; font-size: .9rem; }
+.crumbs span[aria-hidden] { margin: 0 .25em; }
+.table-wrap { margin: .8rem 0 1.3rem; }
+.archive table { border-collapse: collapse; width: 100%; background: white; font-variant-numeric: tabular-nums; }
+.archive th, .archive td { padding: .55rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid #dedfe4; }
+.archive th { color: #3d414b; background: #e9e9ee; font-size: .9rem; }
+.archive td:first-child { font-weight: 650; }
+.archive .facts { margin: 1.2rem 0; display: flex; flex-wrap: wrap; gap: .8rem; }
+.facts > div { border-left: 3px solid #c90027; padding: .3rem .9rem; background: white; }
+.facts dt { font-size: .85rem; color: #525763; }
+.facts dd { font-weight: 750; margin: 0; font-size: 1.35rem; }
+.record-media, .search-row { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.record-media img { border-radius: .3rem; }
+.record-media audio { max-width: 100%; }
+.archive input { padding: .6rem; min-width: 0; max-width: 100%; color: #17191e; border: 1px solid #737985; background: white; border-radius: .25rem; font: inherit; }
+.archive button, .archive .pager a, .archive .pager strong, .archive .letters a { display: inline-block; padding: .4rem .8rem; border-radius: .25rem; }
+.archive button, .archive .pager strong { background: #a80022; color: white; border: 0; font: inherit; font-weight: 700; }
+.archive button { cursor: pointer; }
+.archive .pager a, .archive .letters a { background: #fff; border: 1px solid #d5d6dd; }
+.archive .directory { columns: 3 14rem; padding-left: 1.3rem; }
+.archive .directory li { margin-bottom: .35rem; break-inside: avoid; }
+.archive-foot { padding: 1.5rem max(1rem,calc((100vw - 59rem)/2)); background: #20232c; color: #f8f8fa; font-size: .9rem; }
+.archive .archive-foot a { color: white; }
+#initial-chart + #root { display: none; }
+@media (max-width: 540px) {
+  .archive-nav { gap: .15rem .8rem; }
+  .archive td, .archive th { padding: .45rem .32rem; font-size: .89rem; }
+  .archive .facts { gap: .35rem; }
+  .archive .pager, .archive .letters { gap: .3rem; }
+}

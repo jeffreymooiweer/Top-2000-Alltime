@@ -3,12 +3,12 @@
   "name": "Top 2000 Allertijden",
   "icons": [
     {
-      "src": "/Image/NPO_Radio_2_Top_2000_logo.png",
+      "src": "/Image/top2000-icon-192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "/Image/NPO_Radio_2_Top_2000_logo.png",
+      "src": "/Image/top2000-icon-512.png",
       "type": "image/png",
       "sizes": "512x512"
     }

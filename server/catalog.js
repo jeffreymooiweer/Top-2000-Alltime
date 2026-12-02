@@ -14,7 +14,7 @@ function readRows(bytes) {
   return JSON.parse(gunzipSync(bytes).toString('utf8')).map(cleanCatalogSong);
 }
 
-function bundledRows() {
+export function bundledRows() {
   seed ??= readFile(join(process.cwd(), 'server/data/all-time.json.gz')).then(readRows);
   return seed;
 }

@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { archiveResponse, isArchivePath, legacyTarget } from './archive.js';
 import { handleAuth } from './auth.js';
 import { getCatalog, refreshCatalog } from './catalog.js';
 import { refreshMedia } from './refresh-media.js';
@@ -22,6 +23,7 @@ function authorizeRefresh(request, env) {
 
 function cacheResponse(response, seconds, browserSeconds = 0) {
   const headers = new Headers(response.headers);
+  headers.set('X-Robots-Tag', 'noindex, follow');
   for (const [name, value] of Object.entries(cors)) headers.set(name, value);
   if (seconds && response.ok) {
     headers.set('Cache-Control', 'public, max-age=' + browserSeconds);
@@ -48,6 +50,10 @@ export async function handleRequest(request, env = process.env) {
     return new Response(null, { status: reply.status, headers: reply.headers });
   }
   try {
+    if (isArchivePath(path) || path === '/legacy' || (path === '/' && legacyTarget(url.searchParams))) {
+      if (request.method !== 'GET') return methodNotAllowed('GET, HEAD');
+      return await archiveResponse(path, url.searchParams);
+    }
     const auth = path.match(/^\/auth\/(spotify|youtube)\/(login|callback|refresh)$/);
     if (auth) {
       if (request.method !== 'GET' && !(auth[2] === 'refresh' && request.method === 'POST')) return methodNotAllowed(auth[2] === 'refresh' ? 'GET, POST' : 'GET');

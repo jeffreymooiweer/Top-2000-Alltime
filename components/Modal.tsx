@@ -1,3 +1,4 @@
+import { songPath, artistPath } from '../utils/archivePaths.js';
 import React, { useEffect, useState, memo, useCallback } from 'react';
 import { SongData } from '../types';
 import SongChart from './SongChart';
@@ -226,13 +227,13 @@ const Modal: React.FC<ModalProps> = memo(({
             </h2>
             <p className={`opacity-90 font-medium transition-all duration-500 ease-in-out ${
               isScrolled ? 'text-sm' : 'text-xl'
-            }`}>{song.artist}</p>
+            }`}><a href={artistPath(song.artist)} className="hover:underline">{song.artist}</a></p>
             
             <div className={`flex flex-wrap gap-2 text-sm font-semibold opacity-90 transition-all duration-500 ease-in-out overflow-hidden ${
               isScrolled ? 'opacity-0 max-h-0 mt-0' : 'opacity-100 max-h-24 mt-3'
             }`}>
               <span className="bg-white/20 px-2 py-1 rounded">
-                Allertijden Rank #{song.allTimeRank}
+                <a className="underline" href={songPath(song)}>Alle jaarposities · #{song.allTimeRank}</a>
               </span>
               <span className="bg-white/20 px-2 py-1 rounded">
                 {song.releaseYear > 0 ? song.releaseYear : 'N/A'}
