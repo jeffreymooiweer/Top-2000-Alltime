@@ -1,16 +1,18 @@
 import { API_BASE } from './api';
+import { songKey } from '../utils/itunesMatch.js';
 
-interface Metadata {
+export interface Metadata {
   coverUrl: string | null;
   previewUrl: string | null;
+  retryAfter?: number;
 }
 
 type Entry = { value: Metadata; expires: number };
-const storedKey = 'top2000_itunes_v1';
-const empty: Metadata = { coverUrl: null, previewUrl: null };
-const week = 7 * 86400000;
-const misses = 3600000;
+const storedKey = 'top2000_itunes_v2';
+const empty = { coverUrl: null, previewUrl: null };
 const pending = new Map<string, Promise<Metadata>>();
+const waiting: (() => void)[] = [];
+let active = 0;
 
 function restore(): Map<string, Entry> {
   try {
@@ -28,54 +30,36 @@ function remember(key: string, value: Metadata, ttl: number) {
   try { localStorage.setItem(storedKey, JSON.stringify([...cache])); } catch { /* Browser storage is optional. */ }
 }
 
-function searchApple(term: string): Promise<{ results: { artworkUrl100?: string; previewUrl?: string }[] }> {
-  return new Promise((resolve, reject) => {
-    const name = 'top2000Apple' + Math.random().toString(36).slice(2);
-    const script = document.createElement('script');
-    const callbacks = window as unknown as Record<string, (data: Parameters<typeof resolve>[0]) => void>;
-    const cleanup = () => { delete callbacks[name]; script.remove(); clearTimeout(timer); };
-    const fail = () => { cleanup(); reject(new Error('Apple search unavailable')); };
-    const timer = setTimeout(fail, 5000);
-    callbacks[name] = result => { cleanup(); resolve(result); };
-    script.onerror = fail;
-    const params = new URLSearchParams({ term, media: 'music', entity: 'song', limit: '1', country: 'NL', callback: name });
-    script.src = 'https://itunes.apple.com/search?' + params;
-    document.body.appendChild(script);
-  });
-}
-
 async function load(artist: string, title: string, key: string): Promise<Metadata> {
+  if (active >= 3) await new Promise<void>(resolve => waiting.push(resolve));
+  else active++;
   try {
-    const response = await fetch(API_BASE + '/itunes?' + new URLSearchParams({ artist, title }));
+    const query = new URLSearchParams({ artist, title, v: '2' });
+    const response = await fetch(API_BASE + '/itunes?' + query, { signal: AbortSignal.timeout(20000) });
+    if (response.status === 404) {
+      remember(key, empty, 3600000);
+      return empty;
+    }
     if (response.ok) {
       const value: Metadata = await response.json();
-      remember(key, value, week);
-      return value;
+      if (value.coverUrl || value.previewUrl) {
+        remember(key, value, 7 * 86400000);
+        return value;
+      }
     }
-  } catch { /* Apple is also reachable directly from the browser. */ }
-
-  const clean = (text: string) => text.toLowerCase().replace(/[^\w\s]/g, '').trim();
-  const terms = new Set([artist + ' ' + title, clean(artist) + ' ' + clean(title), title + ' ' + artist, title]);
-  let complete = true;
-  for (const term of terms) {
-    try {
-      const track = (await searchApple(term)).results[0];
-      if (!track?.artworkUrl100 && !track?.previewUrl) continue;
-      const value = { coverUrl: track.artworkUrl100?.replace('100x100', '600x600') ?? null, previewUrl: track.previewUrl ?? null };
-      remember(key, value, week);
-      void fetch(API_BASE + '/itunes', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ artist, title, ...value }),
-      }).catch(() => undefined);
-      return value;
-    } catch { complete = false; }
+    const seconds = Number(response.headers.get('Retry-After'));
+    return { ...empty, retryAfter: Math.max(15, Number.isFinite(seconds) ? seconds : 0) * 1000 };
+  } catch {
+    return { ...empty, retryAfter: 15000 };
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
   }
-  remember(key, empty, complete ? misses : 60000);
-  return empty;
 }
 
 export function fetchSongMetadata(artist: string, title: string): Promise<Metadata> {
-  const key = JSON.stringify([artist.trim().toLowerCase(), title.trim().toLowerCase()]);
+  const key = songKey(artist, title);
   const known = cache.get(key);
   if (known && known.expires > Date.now()) return Promise.resolve(known.value);
   const existing = pending.get(key);

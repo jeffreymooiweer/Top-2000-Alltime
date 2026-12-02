@@ -109,7 +109,7 @@ De geregistreerde productiecallbacks zijn `https://api.top2000allertijden.nl/aut
 
 Vercel Cron roept dagelijks omstreeks 04.00 UTC `/api/cron/refresh` aan. De API verzamelt de Wikipedia-tabel, berekent de ranglijst en bewaart de gecomprimeerde momentopname in de regionale Vercel Runtime Cache. Bij een storing gebruikt de API de nog beschikbare vorige berekening of de meegeleverde ranglijst in `server/data/all-time.json.gz`. Deze basisversie bevat 4.925 nummers uit de edities 1999–2025. De bron is de [historische Wikipedia-lijst](https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s).
 
-De website haalt iTunes-links op zodra een nummer in beeld komt. Apple serveert de afbeeldingen en audio. Gedeelde metadata gebruikt de Runtime Cache en de Vercel CDN. Bij een Apple-storing op de server kan de browser zelf zoeken. De browser bewaart een begrensde lokale cache.
+De website laadt de hoes en het audiofragment zodra een nummer in beeld komt. Vercel levert vooraf opgezochte iTunes-links uit de meegeleverde cache. Voor overige nummers zoekt de API op artiest en titel en bewaart de uitkomst. Apple levert de afbeeldingen en audio. Na een tijdelijke storing probeert de site het opnieuw zolang het nummer in beeld is. Met `node scripts/prime-itunes.mjs --from 500 --to 550` kun je de meegeleverde cache voor die posities bijwerken.
 
 ## 📊 Data Bronnen
 

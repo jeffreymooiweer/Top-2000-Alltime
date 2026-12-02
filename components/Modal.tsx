@@ -4,7 +4,8 @@ import SongChart from './SongChart';
 import AudioPlayer from './AudioPlayer';
 import { getSongAnalysis } from '../services/geminiService';
 import { getLyrics } from '../services/lyricsService';
-import { fetchSongMetadata } from '../services/itunesService';
+import { useInView } from '../hooks/useInView';
+import { useSongMetadata } from '../hooks/useSongMetadata';
 import { YouTubeTop2000Embed } from './YouTubeTop2000Embed';
 
 interface ModalProps {
@@ -22,25 +23,12 @@ type Tab = 'overview' | 'video' | 'lyrics';
 
 // Sub-component for the "More from artist" list items
 const RelatedSongRow: React.FC<{ song: SongData; onClick: () => void }> = memo(({ song, onClick }) => {
-  const [cover, setCover] = useState<string | null | undefined>(song.coverUrl);
-  const [preview, setPreview] = useState<string | null | undefined>(song.previewUrl);
-
-  useEffect(() => {
-    // If parent passed data, use it. Otherwise fetch.
-    if (!song.coverUrl) {
-      let isMounted = true;
-      fetchSongMetadata(song.artist, song.title).then(meta => {
-        if (isMounted) {
-          setCover(meta.coverUrl);
-          setPreview(meta.previewUrl);
-        }
-      });
-      return () => { isMounted = false; };
-    }
-  }, [song]);
+  const { ref, visible } = useInView();
+  const { coverUrl: cover, previewUrl: preview } = useSongMetadata(song, visible);
 
   return (
-    <div 
+    <div
+      ref={ref}
       onClick={onClick}
       className="flex items-center gap-3 p-3 bg-white hover:bg-gray-50 border border-gray-200 hover:border-[#d00018] rounded-lg cursor-pointer transition group shadow-sm"
     >
@@ -86,8 +74,7 @@ const Modal: React.FC<ModalProps> = memo(({
   const [isScrolled, setIsScrolled] = useState(false);
   
   // Local Metadata State (in case song prop is missing data)
-  const [localCover, setLocalCover] = useState<string | null | undefined>(song.coverUrl);
-  const [localPreview, setLocalPreview] = useState<string | null | undefined>(song.previewUrl);
+  const { coverUrl: localCover, previewUrl: localPreview } = useSongMetadata(song);
 
   // Analysis State
   const [analysis, setAnalysis] = useState<string>('');
@@ -131,17 +118,6 @@ const Modal: React.FC<ModalProps> = memo(({
     setIsScrolled(false);
     setAnalysis('');
     setLyrics('');
-    setLocalCover(song.coverUrl);
-    setLocalPreview(song.previewUrl);
-    
-    // If metadata is missing, try to fetch it
-    if (!song.coverUrl) {
-      fetchSongMetadata(song.artist, song.title).then(meta => {
-        setLocalCover(meta.coverUrl);
-        setLocalPreview(meta.previewUrl);
-      });
-    }
-
     // Fetch Analysis immediately
     const fetchAnalysis = async () => {
       setLoadingAnalysis(true);

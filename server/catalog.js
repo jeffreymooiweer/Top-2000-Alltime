@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readCache, writeCache } from './cache.js';
+import { cleanCatalogSong } from '../utils/textUtils.js';
 import { calculateRankings, fetchRankings } from './rankings.js';
 
 const key = 'catalog:all-time';
@@ -10,7 +11,7 @@ let inFlight;
 let seed;
 
 function readRows(bytes) {
-  return JSON.parse(gunzipSync(bytes).toString('utf8'));
+  return JSON.parse(gunzipSync(bytes).toString('utf8')).map(cleanCatalogSong);
 }
 
 function bundledRows() {
@@ -26,7 +27,7 @@ export async function refreshCatalog() {
     if (raw.length < 2000 || !raw.some(song => song.rankings['1999'] === 1)) {
       throw new Error('Incomplete historical catalog');
     }
-    const songs = calculateRankings(raw);
+    const songs = calculateRankings(raw).map(cleanCatalogSong);
     const updatedAt = Date.now();
     const packed = gzipSync(JSON.stringify(songs)).toString('base64');
     const saved = await writeCache(key, { updatedAt, packed }, 30 * day);

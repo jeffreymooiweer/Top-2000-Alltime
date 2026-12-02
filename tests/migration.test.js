@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { handleRequest } from '../server/api.js';
+import { selectTrack, songKey } from '../utils/itunesMatch.js';
+import { cleanArtist } from '../utils/textUtils.js';
 import { calculateRankings } from '../server/rankings.js';
 
 const base = 'https://test.example';
@@ -37,13 +41,14 @@ test('the 1500-entry threshold preserves current and previous all-time ranks', (
   assert.equal(first.previousAllTimeRank, 1);
 });
 
-test('metadata lookup is shared and the browser fallback can populate validated Apple links', async t => {
+test('metadata lookup is shared and verifies legacy browser submissions against Apple', async t => {
   let count = 0;
   const cover = 'https://is1-ssl.mzstatic.com/image/100x100bb.jpg';
   const audio = 'https://audio-ssl.itunes.apple.com/preview/example.m4a';
-  t.mock.method(globalThis, 'fetch', async () => {
+  t.mock.method(globalThis, 'fetch', async url => {
     count++;
-    return Response.json({ results: [{ artworkUrl100: cover, previewUrl: audio }] });
+    const title = new URL(url).searchParams.get('term').split(' ').at(-1);
+    return Response.json({ results: [{ artistName: 'Queen', trackName: title, artworkUrl100: cover, previewUrl: audio }] });
   });
   const url = '/api/itunes?artist=Queen&title=One';
   const [a,b] = await Promise.all([run(url),run(url)]);
@@ -56,7 +61,56 @@ test('metadata lookup is shared and the browser fallback can populate validated 
   assert.equal((await post({coverUrl:'https://example.org/invalid.jpg'})).status, 400);
   assert.equal((await post({coverUrl:cover,previewUrl:audio})).status, 200);
   assert.equal((await (await run('/api/itunes?artist=Queen&title=Two')).json()).previewUrl, audio);
-  assert.equal(count, 1);
+  assert.equal(count, 2);
+});
+
+test('all six screenshot rows have artwork and audio when Apple is offline', async t => {
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => { requests++; throw new Error('Offline'); });
+  const catalog = await (await run('/data/all-time')).json();
+  const rows = catalog.filter(song => song.allTimeRank >= 508 && song.allTimeRank <= 513);
+  assert.deepEqual(rows.map(song => song.artist), ['Venice', 'Enya', 'Paul Simon', 'Les Poppys', 'The Police', 'Joe Cocker']);
+  assert.ok(rows[4].id.includes('police---the')); // Keep existing deep links.
+  const { tracks } = JSON.parse(gunzipSync(readFileSync(new URL('../server/data/itunes.json.gz', import.meta.url))));
+  const oldest = Math.min(...rows.map(song => tracks[songKey(song.artist, song.title)][3]));
+  t.mock.method(Date, 'now', () => oldest * 86400000);
+  requests = 0;
+  for (const { artist, title } of rows) {
+    const response = await run('/api/itunes?' + new URLSearchParams({ artist, title }));
+    assert.equal(response.status, 200);
+    const media = await response.json();
+    assert.match(media.coverUrl, /^https:\/\/[^/]+\.mzstatic\.com\//);
+    assert.ok(new URL(media.previewUrl).protocol === 'https:');
+  }
+  assert.equal(requests, 0);
+});
+
+test('recording matches respect the artist, alternative subtitles and live versions', () => {
+  assert.equal(songKey('Police , The The&#32;Police', 'So Lonely'), songKey('The Police', 'So Lonely'));
+  assert.equal(cleanArtist('Pogues , The The&#32;Pogues &amp; Kirsty MacColl'), 'The Pogues & Kirsty MacColl');
+  const track = (artistName, trackName) => ({ artistName, trackName, artworkUrl100: 'art', previewUrl: 'preview' });
+  const results = [track('Different Artist', 'Orinoco Flow'), track('Enya', 'Orinoco Flow (Live)'), track('Enya', 'Orinoco Flow')];
+  assert.equal(selectTrack('Enya', 'Orinoco Flow (Sail Away)', results), results[2]);
+  assert.equal(selectTrack('Enya', 'Orinoco Flow', results.slice(0, 2)), undefined);
+  assert.equal(selectTrack('Artist', 'Suite (Part I)', [track('Artist', 'Suite (Part II)')]), undefined);
+  assert.equal(selectTrack('Artist', 'Home (North)', [track('Artist', 'Home (South)')]), undefined);
+});
+
+test('an upstream failure is retried and a confirmed miss is cached', async t => {
+  let count = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    count++;
+    if (count === 1) throw new Error('Timeout');
+    return Response.json({ results: [] });
+  });
+  const url = '/api/itunes?artist=Unlisted&title=Unmatched';
+  const unavailable = await run(url);
+  assert.equal(unavailable.status, 503);
+  assert.ok(Number(unavailable.headers.get('Retry-After')) > 0);
+  assert.match(unavailable.headers.get('Cache-Control'), /no-store/);
+  assert.equal((await run(url)).status, 404);
+  assert.equal((await run(url)).status, 404);
+  assert.equal(count, 2);
 });
 
 test('OAuth keeps registered callback paths and refreshes tokens with a private response', async t => {

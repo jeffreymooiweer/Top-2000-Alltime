@@ -1,7 +1,8 @@
 
-import React, { useState, useEffect, useRef, memo, useCallback } from 'react';
+import React, { memo, useCallback } from 'react';
 import { SongData } from '../types';
-import { fetchSongMetadata } from '../services/itunesService';
+import { useInView } from '../hooks/useInView';
+import { useSongMetadata } from '../hooks/useSongMetadata';
 import AudioPlayer from './AudioPlayer';
 
 interface SongCardProps {
@@ -13,51 +14,8 @@ interface SongCardProps {
 }
 
 const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSelect, index }) => {
-  const [coverUrl, setCoverUrl] = useState<string | null | undefined>(song.coverUrl);
-  const [previewUrl, setPreviewUrl] = useState<string | null | undefined>(song.previewUrl);
-  const [isVisible, setIsVisible] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  // Intersection Observer for Lazy Loading
-  useEffect(() => {
-    const target = cardRef.current;
-    if (!target || isVisible) return; // Early return if already visible
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect(); // Only need to trigger once
-        }
-      },
-      { threshold: 0.1, rootMargin: '50px' } // Load slightly before it comes into view
-    );
-
-    observer.observe(target);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [isVisible]);
-
-  // Fetch Metadata only when visible
-  useEffect(() => {
-    if (!isVisible || coverUrl !== undefined) return;
-
-    let isMounted = true;
-
-    const loadData = async () => {
-      const meta = await fetchSongMetadata(song.artist, song.title);
-      if (isMounted) {
-        setCoverUrl(meta.coverUrl);
-        setPreviewUrl(meta.previewUrl);
-      }
-    };
-
-    loadData();
-
-    return () => { isMounted = false; };
-  }, [isVisible, song.artist, song.title, coverUrl]);
+  const { ref: cardRef, visible } = useInView();
+  const { coverUrl, previewUrl } = useSongMetadata(song, visible);
 
   // Determine Badge Status
   let statusBg = "bg-gray-500";
@@ -111,7 +69,7 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
         <div className="flex-1 flex items-center p-3 gap-4 relative overflow-hidden">
                 {/* Image with Play Overlay */}
                 <div className="relative w-16 h-16 md:w-20 md:h-20 shrink-0 bg-gray-200 rounded-sm overflow-hidden group/image">
-                    {isVisible && coverUrl ? (
+                    {coverUrl ? (
                     <img 
                         src={coverUrl} 
                         alt={song.title} 

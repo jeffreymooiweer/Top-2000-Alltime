@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense, laz
 import { SongData } from './types';
 import { API_BASE } from './services/api';
 import { exportToExcel, exportToPDF, exportForTransfer } from './services/exportService';
-import { decodeHtmlEntities } from './utils/textUtils';
+import { cleanCatalogSong } from './utils/textUtils.js';
 import {
   createSpotifyPlaylist,
   createYouTubePlaylist,
@@ -98,34 +98,16 @@ const App: React.FC = () => {
           return;
       }
 
-      // Ensure visible
+      const scrollToRank = () => {
+          const card = document.getElementById(`song-card-${targetIndex}`);
+          if (card) window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - 130, behavior: 'instant' });
+      };
+
       if (targetIndex >= visibleCount) {
           setVisibleCount(Math.min(targetIndex + 50, processedSongs.length));
-          
-          // Wait for render
-          setTimeout(() => {
-              const el = document.getElementById(`song-card-${targetIndex}`);
-              if (el) {
-                  const headerOffset = 130; // Main header (64) + Sticky
-                  const elementPosition = el.getBoundingClientRect().top;
-                  const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-                  window.scrollTo({
-                      top: offsetPosition,
-                      behavior: "smooth"
-                  });
-              }
-          }, 100);
+          requestAnimationFrame(scrollToRank);
       } else {
-          const el = document.getElementById(`song-card-${targetIndex}`);
-          if (el) {
-              const headerOffset = 130;
-              const elementPosition = el.getBoundingClientRect().top;
-              const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-              window.scrollTo({
-                  top: offsetPosition,
-                  behavior: "smooth"
-              });
-          }
+          scrollToRank();
       }
   };
   
@@ -450,11 +432,7 @@ const App: React.FC = () => {
             if (age < CACHE_DURATION) {
                 console.log("Loading data from local cache...");
                 const parsedSongs = JSON.parse(cachedData);
-                const sanitizedSongs = parsedSongs.map((s: SongData) => ({
-                    ...s,
-                    artist: decodeHtmlEntities(s.artist),
-                    title: decodeHtmlEntities(s.title)
-                }));
+                const sanitizedSongs = parsedSongs.map(cleanCatalogSong);
                 setSongs(sanitizedSongs);
                 setLoading(false);
                 return;
@@ -480,11 +458,7 @@ const App: React.FC = () => {
         }
         
         // Sanitize API data
-        const sanitizedSongs = finalSongs.map((s: SongData) => ({
-            ...s,
-            artist: decodeHtmlEntities(s.artist),
-            title: decodeHtmlEntities(s.title)
-        }));
+        const sanitizedSongs = finalSongs.map(cleanCatalogSong);
 
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify(sanitizedSongs));
