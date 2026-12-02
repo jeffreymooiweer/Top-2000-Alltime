@@ -327,7 +327,7 @@ const Modal: React.FC<ModalProps> = memo(({
                     <p>{analysis}</p>
                   )}
                   <p className="text-[10px] text-gray-400 mt-4 text-right">
-                    Analyse gegenereerd met Groq (llama-3.1-8b-instant)
+                    Analyse met Groq
                   </p>
                 </div>
               </section>

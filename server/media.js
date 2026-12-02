@@ -94,9 +94,9 @@ export async function handleAnalyze(artist, title, env, corsHeaders) {
   const GROQ_MODEL = "openai/gpt-oss-20b";
 
   const prompt =
-    `Schrijf in het Nederlands een korte, enthousiaste uitleg (max 80 woorden) ` +
-    `over waarom het nummer "${title}" van "${artist}" zo populair is in de Top 2000. ` +
-    `Focus op emotie, nostalgie, mee-zingen of historische betekenis. En deel triviant weetjes over deze track.`;
+    `Explain why "${title}" by "${artist}" is popular in the Top 2000. ` +
+    `Focus on emotion, nostalgia, singing along or the song's historical significance. ` +
+    `Include a specific fact about the song if you know one.`;
 
   try {
     const response = await fetch(GROQ_API_URL, {
@@ -112,7 +112,7 @@ export async function handleAnalyze(artist, title, env, corsHeaders) {
           {
             role: "system",
             content:
-              "Je bent een Nederlandse muziekjournalist die korte, vlotte teksten schrijft over Top 2000-nummers.",
+              "You are a Dutch music journalist. Write one enthusiastic Dutch paragraph of 45 to 65 words, with a maximum of 80. Use plain text without Markdown or a heading.",
           },
           {
             role: "user",
