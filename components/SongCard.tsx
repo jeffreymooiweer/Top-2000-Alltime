@@ -1,5 +1,6 @@
 
 import React, { memo, useCallback } from 'react';
+import { coverThumbnail } from '../utils/imageSizes.js';
 import { songPath } from '../utils/archivePaths.js';
 import { SongData } from '../types';
 import { useInView } from '../hooks/useInView';
@@ -52,7 +53,7 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
         id={`song-card-${index}`}
         data-rank={rank}
         onClick={handleClick}
-        className="bg-white rounded overflow-hidden flex shadow-md group cursor-pointer transition-transform duration-200 hover:-translate-y-1 min-h-[96px] items-stretch"
+        className="bg-white rounded overflow-hidden flex shadow-md group cursor-pointer transition-transform duration-200 hover:-translate-y-1 h-full items-stretch"
     >
         {/* Rank Badge Section */}
         <div className="w-16 md:w-20 bg-gray-50 flex flex-col items-center justify-center p-2 shrink-0 border-r border-gray-100">
@@ -72,7 +73,12 @@ const SongCard: React.FC<SongCardProps> = memo(({ song, rank, previousRank, onSe
                 <div className="relative w-16 h-16 md:w-20 md:h-20 shrink-0 bg-gray-200 rounded-sm overflow-hidden group/image">
                     {coverUrl ? (
                     <img 
-                        src={coverUrl} 
+                        src={coverThumbnail(coverUrl, 160)}
+                        onError={event => {
+                          if (event.currentTarget.getAttribute('src') !== coverUrl) event.currentTarget.src = coverUrl;
+                        }}
+                        width="80"
+                        height="80"
                         alt={song.title} 
                         loading="lazy"
                         decoding="async"

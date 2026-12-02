@@ -1,39 +1,28 @@
-import ArchiveHero from './components/ArchiveHero';
-
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { SongData } from './types';
 import { API_BASE } from './services/api';
-import { announcedEdition, homeDescription, homeTitle, siteOrigin, songPath, withArchivePaths, yearPath } from './utils/archivePaths.js';
-import { cleanCatalogSong } from './utils/textUtils.js';
+import { announcedEdition, homeDescription, homeTitle, siteOrigin, songPath, yearPath } from './utils/archivePaths.js';
+import { loadCatalog } from './services/catalogService';
 import {
   createSpotifyPlaylist,
   createYouTubePlaylist,
   isSpotifyAuthenticated,
   isYouTubeAuthenticated,
 } from './services/streamingService';
-import SongCard from './components/SongCard';
+import RankedList from './components/RankedList';
 import NewsFeed from './components/NewsFeed';
 import StreamingSetupModal from './components/StreamingSetupModal';
-import StickyNavigation from './components/StickyNavigation';
 
 // Lazy load Modal component (large component with chart and analysis)
 const Modal = lazy(() => import('./components/Modal'));
 
 import HowItWorksModal from './components/HowItWorksModal';
 
-// The API supplies scored and ranked songs.
-
-
-const BATCH_SIZE = 20;
-const CACHE_KEY = 'top2000_data_media_v1';
-const CACHE_TIME_KEY = 'top2000_timestamp_media_v1';
-const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
-
 const App: React.FC = () => {
-  const [catalogSongs, setSongs] = useState<SongData[]>([]);
-  const songs = useMemo<SongData[]>(() => withArchivePaths(catalogSongs), [catalogSongs]);
+  const [songs, setSongs] = useState<SongData[]>([]);
+  const [availableYears, setAvailableYears] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingStatus, setLoadingStatus] = useState("Verbinding maken met Wikipedia...");
+  const [loadingStatus, setLoadingStatus] = useState("Ranglijst laden...");
   const [selectedSong, setSelectedSong] = useState<SongData | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
@@ -55,9 +44,6 @@ const App: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<string>('all-time');
   const [isFilterActive, setIsFilterActive] = useState(false);
   
-  // Infinite Scroll State
-  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
-  const observerTarget = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const oauthError = useRef(new URLSearchParams(window.location.search).get("error"));
   const [urlReady, setUrlReady] = useState(false);
@@ -65,54 +51,6 @@ const App: React.FC = () => {
   
   // Sticky Nav State
   const filtersRef = useRef<HTMLDivElement>(null);
-  const [currentRank, setCurrentRank] = useState(1);
-
-  // Scroll Handler for Rank Detection
-  useEffect(() => {
-    const handleScroll = () => {
-        // Current Rank Detection
-        // Check center of screen or top third
-        const headerOffset = 180; 
-        const el = document.elementFromPoint(window.innerWidth / 2, headerOffset);
-        const card = el?.closest('[data-rank]');
-        if (card) {
-            const r = parseInt(card.getAttribute('data-rank') || '1');
-            if (!isNaN(r)) setCurrentRank(r);
-        }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const handleJumpToRank = (targetRank: number) => {
-      let targetIndex = -1;
-      
-      // Find the song with this rank in the current processed list
-      if (selectedYear === 'all-time') {
-           targetIndex = processedSongs.findIndex(s => (s.allTimeRank || 9999) === targetRank);
-      } else {
-           targetIndex = processedSongs.findIndex(s => (s.rankings[selectedYear] as number) === targetRank);
-      }
-      
-      if (targetIndex === -1) {
-          alert(`Positie ${targetRank} is niet gevonden in de huidige lijst.`);
-          return;
-      }
-
-      const scrollToRank = () => {
-          const card = document.getElementById(`song-card-${targetIndex}`);
-          if (card) window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - 130, behavior: 'instant' });
-      };
-
-      if (targetIndex >= visibleCount) {
-          setVisibleCount(Math.min(targetIndex + 50, processedSongs.length));
-          requestAnimationFrame(scrollToRank);
-      } else {
-          scrollToRank();
-      }
-  };
-  
   // Refs for click-outside detection
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const downloadDropdownRef = useRef<HTMLDivElement>(null);
@@ -152,10 +90,6 @@ const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const availableYears = useMemo(() => {
-    const years = new Set<string>(songs.flatMap(song => Object.keys(song.rankings)));
-    return [...years].filter(year => /^\d{4}$/.test(year)).sort().reverse();
-  }, [songs]);
   const featuredYear = Math.max(announcedEdition, Number(availableYears[0]) || 0);
 
   React.useLayoutEffect(() => {
@@ -276,7 +210,7 @@ const App: React.FC = () => {
     }
 
     return result;
-  }, [songs, debouncedSearchQuery, selectedYear, isFilterActive]);
+  }, [songs, availableYears, debouncedSearchQuery, selectedYear, isFilterActive]);
   
   // Handle OAuth Callbacks
   useEffect(() => {
@@ -361,103 +295,26 @@ const App: React.FC = () => {
 
   }, [processedSongs, selectedYear, loading]);
 
-  // Initialize Data
   useEffect(() => {
-    const initData = async () => {
-      try {
-        const cachedData = localStorage.getItem(CACHE_KEY);
-        const cachedTime = localStorage.getItem(CACHE_TIME_KEY);
-        
-        if (cachedData && cachedTime) {
-            const age = Date.now() - parseInt(cachedTime);
-            if (age < CACHE_DURATION) {
-                console.log("Loading data from local cache...");
-                const parsedSongs = JSON.parse(cachedData);
-                const sanitizedSongs = parsedSongs.map(cleanCatalogSong);
-                setSongs(sanitizedSongs);
-                setLoading(false);
-                return;
-            }
-        }
-      } catch (e) {
-        console.warn("Cache read error", e);
-      }
-
-      try {
-        setLoadingStatus("Top 2000 data ophalen...");
-        
-        const response = await fetch(`${API_BASE}/data/all-time?media=1`);
-        
-        if (!response.ok) {
-            throw new Error(`API Error: ${response.status}`);
-        }
-
-        const finalSongs = await response.json();
-
-        if (!finalSongs || finalSongs.length === 0) {
-             throw new Error("Geen data ontvangen van API");
-        }
-        
-        // Sanitize API data
-        const sanitizedSongs = finalSongs.map(cleanCatalogSong);
-
-        try {
-          // Reclaim storage used by the rankings without media-page pointers.
-          localStorage.removeItem('top2000_data_v3');
-          localStorage.removeItem('top2000_timestamp_v3');
-          localStorage.setItem(CACHE_KEY, JSON.stringify(sanitizedSongs));
-          localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
-        } catch (e) {
-          console.warn("Cache write error", e);
-        }
-
-        setSongs(sanitizedSongs);
-        setLoading(false);
-      } catch (error) {
-        console.error("Error initializing data:", error);
-        setLoadingStatus("Fout bij het laden van data. Probeer de pagina te vernieuwen.");
+    let active = true;
+    loadCatalog().then(catalog => {
+      if (active) {
+        setSongs(catalog.songs);
+        setAvailableYears(catalog.years);
         setLoading(false);
       }
-    };
-
-    initData();
+    }).catch(() => {
+      if (active) {
+        setLoadingStatus('De ranglijst kon niet worden geladen.');
+        setLoading(false);
+      }
+    });
+    return () => { active = false; };
   }, []);
 
-
-  // Reset infinite scroll when filters change
   useEffect(() => {
-    setVisibleCount(BATCH_SIZE);
-    if (debouncedSearchQuery) {
-        if (window.scrollY > 500) {
-            window.scrollTo({ top: 400, behavior: 'smooth' });
-        }
-    }
+    if (debouncedSearchQuery && window.scrollY > 500) window.scrollTo({ top: 400, behavior: 'smooth' });
   }, [debouncedSearchQuery, selectedYear]);
-
-  // Infinite Scroll Observer
-  useEffect(() => {
-    if (loading || processedSongs.length === 0) return;
-
-    const target = observerTarget.current;
-    if (!target) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && visibleCount < processedSongs.length) {
-          setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, processedSongs.length));
-        }
-      },
-      { threshold: 0.1, rootMargin: '400px' }
-    );
-
-    observer.observe(target);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [loading, processedSongs.length, visibleCount]);
-
-  const visibleSongs = useMemo(() => processedSongs.slice(0, visibleCount), [processedSongs, visibleCount]);
 
   // Derived state for Modal (Other songs by artist)
   const otherSongsBySelectedArtist = useMemo(() => {
@@ -496,12 +353,49 @@ const App: React.FC = () => {
     }
   }, [hasPrevious, processedSongs, selectedSongIndex]);
 
-  const handleNavbarSearchClick = () => {
-      if (searchInputRef.current) {
-          searchInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => searchInputRef.current?.focus(), 500);
-      }
-  };
+  useEffect(() => {
+    if (!songs.length) return;
+    const links = [
+      ['site-menu', () => setIsMenuOpen(true)],
+      ['site-home', () => { setSearchQuery(''); setSelectedYear('all-time'); window.scrollTo(0, 0); }],
+      ['site-search', () => {
+        searchInputRef.current?.focus({ preventScroll: true });
+        searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }],
+    ] as const;
+    const cleanup = links.map(([id, action]) => {
+      const link = document.getElementById(id);
+      const click = (event: MouseEvent) => {
+        if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        action();
+      };
+      link?.addEventListener('click', click);
+      return () => link?.removeEventListener('click', click);
+    });
+    document.getElementById('site-menu')?.setAttribute('aria-label', 'Open menu');
+    return () => cleanup.forEach(remove => remove());
+  }, [songs]);
+
+  React.useLayoutEffect(() => {
+    const intro = document.getElementById('archive-intro');
+    if (intro) intro.hidden = Boolean(debouncedSearchQuery);
+    const featured = document.getElementById('featured-edition') as HTMLAnchorElement | null;
+    if (featured) {
+      featured.href = yearPath(featuredYear);
+      featured.textContent = 'Top 2000 ' + featuredYear;
+    }
+    const edition = document.getElementById('selected-edition') as HTMLAnchorElement | null;
+    if (edition) {
+      edition.hidden = selectedYear === 'all-time';
+      edition.textContent = 'Jaarlijst ' + selectedYear;
+      edition.href = yearPath(selectedYear);
+    }
+  }, [debouncedSearchQuery, featuredYear, selectedYear]);
+
+  useEffect(() => {
+    document.getElementById('site-menu')?.setAttribute('aria-expanded', String(isMenuOpen));
+  }, [isMenuOpen]);
 
   const toggleShare = useCallback(() => { setIsShareOpen(prev => !prev); setIsDownloadOpen(false); }, []);
   const toggleDownload = useCallback(() => { setIsDownloadOpen(prev => !prev); setIsShareOpen(false); }, []);
@@ -678,34 +572,8 @@ const App: React.FC = () => {
           </div>
       )}
 
-      <header className="bg-[#e60028] text-white shadow-lg sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-                <button className="text-white hover:bg-white/10 p-2 rounded transition" onClick={() => setIsMenuOpen(true)} aria-label="Open menu">
-                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-                </button>
-                <div className="cursor-pointer" onClick={() => { setSearchQuery(''); setSelectedYear('all-time'); window.scrollTo(0,0); }}>
-                   <img 
-                    src={`${import.meta.env.BASE_URL}Image/top2000-header.webp`}
-                    alt="Top 2000 Logo" 
-                    className="h-16 w-auto object-contain py-1"
-                    loading="eager"
-                    fetchPriority="high"
-                    width="128"
-                    height="64"
-                   />
-                </div>
-            </div>
-
-            <button onClick={handleNavbarSearchClick} className="p-2 hover:bg-white/10 rounded-full transition" aria-label="Zoeken">
-               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-            </button>
-        </div>
-      </header>
-
       <main className="max-w-6xl mx-auto md:px-4 flex-grow w-full">
       
-        <ArchiveHero featuredYear={featuredYear} selectedYear={selectedYear} showIntro={!debouncedSearchQuery} />
 
         {/* RSS Feed Section */}
         {!debouncedSearchQuery && (
@@ -759,7 +627,8 @@ const App: React.FC = () => {
                         >
                             <img 
                                 src={`${import.meta.env.BASE_URL}Image/${service.icon}`} 
-                                alt={`Listen on ${service.name}`} 
+                                alt={service.name}
+                                loading="lazy" decoding="async"
                                 className="w-12 h-12 md:w-16 md:h-16 object-contain"
                                 width="64"
                                 height="64"
@@ -959,40 +828,8 @@ const App: React.FC = () => {
                             {processedSongs.length} {processedSongs.length === 1 ? 'Resultaat' : 'Resultaten'}
                         </div>
 
-                        <StickyNavigation 
-                            currentRank={currentRank}
-                            totalSongs={processedSongs.length}
-                            onJump={handleJumpToRank}
-                        />
-
-                        {visibleSongs.length > 0 ? (
-                            visibleSongs.map((song, idx) => {
-                                let displayRank = 0;
-                                let previousRank: number | null | undefined = null;
-
-                                if (selectedYear === 'all-time') {
-                                    displayRank = song.allTimeRank || idx + 1;
-                                    // If showing Newcomers filter, force "New" label by hiding previous rank
-                                    previousRank = isFilterActive ? null : song.previousAllTimeRank;
-                                } else {
-                                    displayRank = (song.rankings[selectedYear] as number) || 0;
-                                    // Find the previous available year based on list logic
-                                    // For a specific year, compare to year - 1
-                                    const prevYear = (parseInt(selectedYear) - 1).toString();
-                                    previousRank = song.rankings[prevYear];
-                                }
-
-                                return (
-                                    <SongCard 
-                                        key={song.id} 
-                                        song={song} 
-                                        rank={displayRank} 
-                                        previousRank={previousRank}
-                                        onSelect={handleSelectSong} 
-                                        index={idx}
-                                    />
-                                );
-                            })
+                        {processedSongs.length ? (
+                            <RankedList songs={processedSongs} year={selectedYear} newcomers={isFilterActive} onSelect={handleSelectSong} />
                         ) : (
                             <div className="text-center py-10 text-white/60">
                                 {debouncedSearchQuery 
@@ -1004,11 +841,6 @@ const App: React.FC = () => {
                             </div>
                         )}
                         
-                        <div ref={observerTarget} className="py-8 flex justify-center">
-                            {visibleCount < processedSongs.length && (
-                                <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
-                            )}
-                        </div>
                     </>
                  )}
             </div>

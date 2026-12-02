@@ -1,6 +1,32 @@
 
-import React, { useEffect, useState, memo } from 'react';
+import React, { useEffect, useRef, useState, memo } from 'react';
 import { fetchNewsFeed, NewsItem } from '../services/rssService';
+
+import { newsThumbnail } from '../utils/imageSizes.js';
+
+function NewsImage({ url, title }: { url: string; title: string }) {
+  const box = useRef<HTMLPictureElement>(null);
+  const [nearby, setNearby] = useState(false);
+  const [original, setOriginal] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setNearby(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '200px' });
+    if (box.current) observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
+  return <picture ref={box} className="block h-full">
+    {nearby && <>
+      {!original && <source media="(min-width: 500px) and (max-width: 767px)" srcSet={newsThumbnail(url, true)} />}
+      <img src={original ? url : newsThumbnail(url)} alt={title} width="320" height="240"
+        onError={() => setOriginal(true)} decoding="async"
+        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+    </>}
+  </picture>;
+}
 
 const NewsFeed: React.FC = memo(() => {
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -36,9 +62,9 @@ const NewsFeed: React.FC = memo(() => {
       ) : (
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 px-4 md:px-0">
-        {news.slice(0, 3).map((item, idx) => (
+        {news.slice(0, 3).map((item) => (
           <a 
-            key={idx} 
+            key={item.link + '|' + item.imageUrl}
             href={item.link} 
             target="_blank" 
             rel="noopener noreferrer"
@@ -46,13 +72,7 @@ const NewsFeed: React.FC = memo(() => {
           >
             <div className="relative h-48 bg-gray-200 overflow-hidden">
               {item.imageUrl ? (
-                <img 
-                  src={item.imageUrl} 
-                  alt={item.title} 
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  loading="lazy"
-                  decoding="async"
-                />
+                <NewsImage url={item.imageUrl} title={item.title} />
               ) : (
                 <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-400">
                    <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>

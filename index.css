@@ -1,3 +1,14 @@
+@import "./assets/fonts/oswald.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+#archive-intro[hidden] { display: none; }
+
+.rank-list { position: relative; --rank-step: 6.75rem; }
+.rank-row { position: absolute; inset-inline: 0; height: calc(var(--rank-step) - .75rem); }
+.rank-probe { position: absolute; height: var(--rank-step); width: 1px; visibility: hidden; }
+@media (min-width: 768px) {
+  .rank-list { --rank-step: 7.25rem; }
+}

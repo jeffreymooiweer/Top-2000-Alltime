@@ -3,26 +3,19 @@ import { yearPath } from '../utils/archivePaths.js';
 
 interface ArchiveHeroProps {
   featuredYear: number;
-  selectedYear?: string;
-  showIntro?: boolean;
+  decoration: string;
 }
 
-export default function ArchiveHero({ featuredYear, selectedYear = 'all-time', showIntro = true }: ArchiveHeroProps) {
+export default function ArchiveHero({ featuredYear, decoration }: ArchiveHeroProps) {
   return (
     <>
-        {showIntro && (
-            <div
+            <div id="archive-intro"
                 className="relative flex flex-col justify-center min-h-[400px] p-10 overflow-hidden"
                 style={{
                     background: 'linear-gradient(295deg, rgb(217, 21, 27) 11%, rgb(156, 27, 33) 100%)'
                 }}
             >
-                 <div
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                        background: 'url("https://www.nporadio2.nl/svg/header-large.svg") center center / cover no-repeat'
-                    }}
-                 ></div>
+                 <div aria-hidden="true" className="absolute inset-0 pointer-events-none" dangerouslySetInnerHTML={{ __html: decoration }} />
 
                  <div className="relative z-10 max-w-xl">
                         <img
@@ -42,15 +35,14 @@ export default function ArchiveHero({ featuredYear, selectedYear = 'all-time', s
                          </a>
                  </div>
             </div>
-        )}
 
         <nav aria-label="Top 2000 archief" className="flex flex-wrap gap-x-5 gap-y-2 bg-white text-[#a60022] px-4 py-3 font-semibold underline">
-          <a href={yearPath(featuredYear)}>Top 2000 {featuredYear}</a>
+          <a id="featured-edition" href={yearPath(featuredYear)}>Top 2000 {featuredYear}</a>
           <a href="/jaarlijsten">Alle jaarlijsten</a>
           <a href="/allertijden">Lijst aller tijden</a>
           <a href="/artiesten">Artiesten</a>
           <a href="/statistieken">Statistieken en records</a>
-          {selectedYear !== 'all-time' && <a href={yearPath(selectedYear)}>Jaarlijst {selectedYear}</a>}
+          <a id="selected-edition" hidden />
         </nav>
 
     </>

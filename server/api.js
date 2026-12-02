@@ -1,3 +1,4 @@
+import { packCatalog } from '../utils/compactCatalog.js';
 import { timingSafeEqual } from 'node:crypto';
 import { archiveResponse, isArchivePath, legacyTarget } from './archive.js';
 import { handleAuth } from './auth.js';
@@ -74,6 +75,11 @@ export async function handleRequest(request, env = process.env) {
     }
     if (path === '/data/media') {
       return cacheResponse(Response.json(await publicMedia(url.searchParams.get('changes') === '1')), 900, 300);
+    }
+    if (path === '/data/catalog') {
+      const snapshot = await getCatalog();
+      const catalog = packCatalog(await catalogWithMedia(snapshot.songs));
+      return cacheResponse(Response.json(catalog, { headers: { 'X-Catalog-Source': snapshot.source } }), 900, 900);
     }
     if (path === '/data/all-time' || path === '/data/top2000') {
       const snapshot = await getCatalog();
