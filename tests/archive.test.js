@@ -46,6 +46,9 @@ test('direct links give real chart data, canonicals, breadcrumbs and navigation 
   assert.match(edition,/Stijgers, dalers en binnenkomers in 2025/);
   assert.match(edition,/Hoogste binnenkomer \(debuut\)|Hoogste binnenkomer \(terugkeer\)/);
   assert.match(edition, /id="root" data-chart-year="2025" data-chart-start="1" data-chart-count="100"/);
+  assert.ok(edition.includes('<style>@font-face'));
+  assert.ok(edition.includes('class="archive-decoration" aria-hidden="true"><svg'));
+  assert.ok(edition.includes('href="/chart-ui.css" media="print"'));
   assert.match(edition, /src="\/chart-entry\.js"/);
   assert.equal((edition.match(/class="track-row"/g) || []).length, 100);
   assert.match(last, /id="root" data-chart-year="2025" data-chart-start="1901" data-chart-count="100"/);

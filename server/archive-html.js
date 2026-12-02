@@ -1,6 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { coverThumbnail } from '../utils/imageSizes.js';
 import { artistPath, homeDescription, homeTitle, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
 import { pageSize } from './archive-index.js';
+
+export const archiveStyles = readFileSync(join(process.cwd(), 'public/archief.css'), 'utf8');
+export const bannerDecoration = readFileSync(join(process.cwd(), 'public/Image/radio-header.svg'), 'utf8');
 
 export const format = value => value.toLocaleString('nl-NL');
 export const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
@@ -57,12 +62,12 @@ export function layout(index, path, { title, heading, description, intro = '', b
   if (entity) graph.push(entity);
   const titleText = title || heading + ' | Top 2000 Allertijden';
   const head = status === 200 ? meta(path, titleText, description) + jsonScript({ '@context':'https://schema.org', '@graph':graph }) : `<title>${escape(titleText)}</title><meta name="robots" content="noindex">`;
-  const chartAssets = chart ? '<link rel="stylesheet" href="/chart-ui.css"><script type="module" src="/chart-entry.js"></script>' : '';
+  const chartAssets = chart ? '<link id="chart-styles" rel="stylesheet" href="/chart-ui.css" media="print"><script type="module" src="/chart-entry.js"></script>' : '';
   const player = chart ? `<section id="initial-chart" class="chart-shell chart-fallback">
     <div class="fallback-filters"><h2>De ranglijst</h2><a class="fallback-year" href="/jaarlijsten">Jaar <strong>${chart.year === 'all-time' ? 'Allertijden' : escape(chart.year)}</strong><span aria-hidden="true">⌄</span></a>
       <form class="archive-search" action="/zoeken" role="search"><label for="fallback-search">Zoek een artiest of nummer</label><div><input id="fallback-search" name="q" type="search" placeholder="Zoeken" required><button>Zoeken</button></div></form></div>
     <div class="fallback-results"><p>${escape(chart.range)}</p>${chart.pager}${chart.cards}${chart.pager}</div></section><div id="root" data-chart-year="${escape(chart.year)}" data-chart-start="${chart.start}" data-chart-count="${chart.count}"></div>` : '';
-  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#e60028">${head}<link rel="icon" sizes="192x192" href="/Image/top2000-icon-192.png"><link rel="preload" href="/fonts/oswald-latin-v57.woff2" as="font" type="font/woff2" crossorigin>${chartAssets}<link rel="stylesheet" href="/archief.css?v=3"></head><body class="archive-page"><a class="skip" href="#inhoud">Naar de inhoud</a>${header(index.featured,path)}<main id="inhoud" class="archive-stage"><header class="archive-banner${artwork ? ' record-banner' : ''}"><nav class="crumbs" aria-label="Kruimelpad">${breadcrumbs.join('<span aria-hidden="true">/</span>')}</nav>${artwork}<h1>${escape(heading)}</h1>${intro ? '<p class="archive-intro">'+intro+'</p>' : ''}</header><div class="archive-copy${chart ? ' chart-context' : ''}">${body}</div>${player}</main>${footer()}</body></html>`;
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#e60028">${head}<link rel="icon" sizes="192x192" href="/Image/top2000-icon-192.png"><link rel="preload" href="/fonts/oswald-latin-v57.woff2" as="font" type="font/woff2" crossorigin>${chartAssets}<style>${archiveStyles}</style></head><body class="archive-page"><a class="skip" href="#inhoud">Naar de inhoud</a>${header(index.featured,path)}<main id="inhoud" class="archive-stage"><header class="archive-banner${artwork ? ' record-banner' : ''}"><div class="archive-decoration" aria-hidden="true">${bannerDecoration}</div><nav class="crumbs" aria-label="Kruimelpad">${breadcrumbs.join('<span aria-hidden="true">/</span>')}</nav>${artwork}<h1>${escape(heading)}</h1>${intro ? '<p class="archive-intro">'+intro+'</p>' : ''}</header><div class="archive-copy${chart ? ' chart-context' : ''}">${body}</div>${player}</main>${footer()}</body></html>`;
 }
 
 export function table(headings, rows) {

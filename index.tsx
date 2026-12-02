@@ -14,8 +14,24 @@ const chart = rootElement.dataset.chartYear ? {
   count: Number(rootElement.dataset.chartCount),
 } : undefined;
 
-ReactDOM.createRoot(rootElement).render(
-  <React.StrictMode>
-    <App chart={chart} />
-  </React.StrictMode>
-);
+function mount() {
+  ReactDOM.createRoot(rootElement!).render(
+    <React.StrictMode>
+      <App chart={chart} />
+    </React.StrictMode>
+  );
+}
+
+const chartStyles = document.querySelector<HTMLLinkElement>('#chart-styles');
+if (chartStyles) {
+  // The server-rendered chart stays usable while its interactive theme downloads.
+  const showChart = () => {
+    if (!chartStyles.sheet?.cssRules.length) return;
+    chartStyles.media = 'all';
+    mount();
+  };
+  if (chartStyles.sheet?.cssRules.length) showChart();
+  else chartStyles.addEventListener('load', showChart, { once: true });
+} else {
+  mount();
+}

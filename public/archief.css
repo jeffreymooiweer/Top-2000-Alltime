@@ -44,7 +44,7 @@
 .skip:focus { transform: none; }
 :where(.site-head,.archive-stage,.site-drawer,.archive-foot,.hero-actions) :focus-visible { outline: 3px solid #1689c5; outline-offset: 3px; }
 .archive-banner { position: relative; isolation: isolate; overflow: hidden; padding: clamp(1.25rem,3.8vw,3rem) clamp(1.15rem,4vw,3.6rem) clamp(1.45rem,3.8vw,3rem); color: white; background: linear-gradient(115deg,#8c112a,#b70828 62%,#dc092d); }
-.archive-banner::before { content: ""; z-index: -1; position: absolute; inset: 0; background: url("/Image/radio-header.svg") center/cover no-repeat; opacity: .48; pointer-events: none; }
+.archive-decoration { z-index: -1; position: absolute; inset: 0; opacity: .48; pointer-events: none; }
 .archive-banner h1 { margin: .55rem 0 0; max-width: 28ch; font: 700 clamp(2.15rem,5.3vw,3.9rem)/1.08 var(--display); letter-spacing: -.025em; color: white; overflow-wrap: anywhere; }
 .crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .55rem; font-size: .83rem; line-height: 1.4; font-weight: 550; color: #fff1f3; }
 .crumbs a, .archive-intro a { color: white; text-decoration: underline; text-underline-offset: .15em; }
