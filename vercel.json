@@ -223,6 +223,28 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "top-2000-alltime.vercel.app"
+        }
+      ],
+      "destination": "https://top2000allertijden.nl/",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "api.top2000allertijden.nl"
+        }
+      ],
+      "destination": "https://top2000allertijden.nl/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {

@@ -1,6 +1,6 @@
 export const siteOrigin = 'https://top2000allertijden.nl';
-export const homeTitle = 'Top 2000 Allertijden | Alle jaarlijsten, nummers en statistieken';
-export const homeDescription = 'Zoek een nummer in de Top 2000 van NPO Radio 2. Bekijk alle jaarlijsten vanaf 1999, de hoogste positie van je favoriete plaat en de ranglijst aller tijden.';
+export const homeTitle = 'Top 2000 Allertijden | Ranglijst en jaarlijsten sinds 1999';
+export const homeDescription = 'Alle edities van de NPO Radio 2 Top 2000 sinds 1999 tellen mee voor één ranglijst. Zoek je favoriete plaat en vergelijk de noteringen per jaar.';
 export const announcedEdition = 2026;
 
 export function slug(value) {

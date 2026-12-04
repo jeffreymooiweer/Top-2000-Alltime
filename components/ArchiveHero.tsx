@@ -1,4 +1,5 @@
 import React from 'react';
+import { homeDescription } from '../utils/archivePaths.js';
 
 interface ArchiveHeroProps {
   decoration: string;
@@ -31,7 +32,7 @@ export default function ArchiveHero({ decoration, mobileLogo }: ArchiveHeroProps
                         </picture>
 
                          <h1 className="text-3xl md:text-5xl font-bold text-white mb-2 brand-font leading-tight drop-shadow-md">Top 2000 Allertijden</h1>
-                         <p className="text-white mb-5">Zoek je favoriete plaat in de jaarlijsten van NPO Radio 2, vergelijk de noteringen vanaf 1999 en bekijk de ranglijst aller tijden.</p>
+                         <p className="text-white mb-5">{homeDescription}</p>
                          <div className="hero-actions">
                            <a href="#ranglijst" className="hero-primary">Bekijk de lijst</a>
                            <a href="/jaarlijsten" className="hero-secondary">Jaarlijsten</a>
