@@ -1,6 +1,6 @@
 import { coverThumbnail } from '../utils/imageSizes.js';
-import { artistPath, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
-import { pageSize } from './archive-index.js';
+import { artistPath, comparisonPath, firstEdition, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
+import { hasEditionComparison, pageSize } from './archive-index.js';
 import { coverImage, escape, format, link, musicCards, official, pager, songLink, table, wiki, yearLink } from './archive-html.js';
 
 const yearHub = ['/jaarlijsten','Jaarlijsten'];
@@ -22,8 +22,9 @@ export function yearOverview(index, mediaFor) {
     return `<li class="edition-card"><a class="edition-link" href="${yearPath(year)}" aria-label="Bekijk de Top 2000 van ${year}"><strong>${year}</strong><span aria-hidden="true">›</span></a>
       <div class="edition-winner"><div class="edition-cover">${coverImage(winner, mediaFor(winner))}</div><div><small>Nummer 1</small>${songLink(winner)}<span>${link(artistPath(winner.artist),winner.artist)}</span></div></div></li>`;
   }).join('');
+  const first = hasEditionComparison(index) ? ` Of vergelijk ${link(comparisonPath, 'de eerste Top 2000 met de editie van ' + index.latest)}.` : '';
   return { heading:'Top 2000 jaarlijsten vanaf 1999', description:`Alle ${index.years.length} complete edities van de Top 2000 van NPO Radio 2. Kies een jaar voor alle 2.000 noteringen en bekijk wie er op nummer 1 stond.`,
-    intro:'Kies een editie en blader door alle 2.000 platen. Bij elk jaar zie je meteen wie op nummer 1 stond.',
+    intro:`Kies een editie voor alle 2.000 platen. Bekijk ook ${link('/statistieken#nummers-1-per-jaar', 'de nummers 1 en 2 van elk jaar')}.${first}`,
     body:announced+'<ul class="edition-grid">'+cards+'</ul>' };
 }
 
@@ -73,26 +74,36 @@ export function ranking(index, year, page, mediaFor) {
   const base = year ? yearPath(year) : '/allertijden', start = (page-1)*pageSize, slice = songs.slice(start,start+pageSize);
   const name = year ? 'Top 2000 ' + year : 'Top 2000-lijst aller tijden';
   const range = `posities ${format(start+1)} t/m ${format(start+slice.length)}`;
-  const heading = page === 1 ? name : name + ' · ' + range;
+  const inaugural = year === firstEdition && page === 1;
+  const heading = inaugural ? 'De eerste Top 2000 van 1999' : page === 1 ? name : name + ' · ' + range;
   const crumbs = year ? [yearHub] : [];
   if (page > 1) crumbs.push([base,name]);
-  let description, detail;
+  let title, description, detail;
   if (page > 1) {
     description = `${name}, ${range}. Van ${label(slice[0])} tot ${label(slice.at(-1))}. Bekijk de noteringen en de geschiedenis van elke plaat.`;
     detail = `Op plek ${format(start+1)} staat ${songLink(slice[0])} van ${escape(slice[0].artist)}. Deze pagina loopt door tot plek ${format(start+slice.length)}.`;
+    detail += ` ${link(base, year ? 'Bekijk de Top 2000 van ' + year + ' vanaf nummer 1' : 'Bekijk de ranglijst aller tijden vanaf nummer 1')}.`;
   } else if (year) {
-    description = `De volledige Top 2000 van ${year}, met alle 2.000 nummers. ${label(songs[0])} staat op nummer 1. Bekijk de posities en vergelijk met andere edities.`;
+    title = inaugural ? 'Top 2000 van 1999 – de eerste lijst met alle 2.000 nummers' : `Top 2000 van ${year} – de complete lijst met 2.000 nummers`;
+    description = inaugural
+      ? `Zoek in de eerste Top 2000 uit 1999, van ${label(songs[0])} op 1 tot ${label(songs.at(-1))} op 2.000. Bekijk alle noteringen.`
+      : `De volledige Top 2000 van ${year}, met alle 2.000 nummers. ${label(songs[0])} staat op nummer 1. Bekijk de posities en vergelijk met andere edities.`;
     detail = `${songLink(songs[0])} van ${escape(songs[0].artist)} staat op nummer 1 in ${year}. ${songLink(songs[1])} en ${songLink(songs[2])} maken de top drie compleet.`;
+    if (hasEditionComparison(index) && (inaugural || year === index.latest)) {
+      detail += ` ${link(comparisonPath, 'Welke platen uit 1999 staan ook in de Top 2000 van ' + index.latest + '?')}`;
+    }
   } else {
     description = `De Top 2000 aller tijden op basis van ${index.years.length} jaarlijsten. Vergelijk ${format(songs.length)} nummers op hun totaalscore sinds ${index.years.at(-1)}.`;
     detail = `${songLink(songs[0])} van ${escape(songs[0].artist)} leidt met ${format(songs[0].totalScore)} punten. De ranglijst telt de punten van elke editie bij elkaar op. ${link('/over-de-lijst','Zo werkt de puntentelling')}.`;
   }
   const adjacent = year && page === 1 ? index.years.filter(y => Math.abs(Number(y)-Number(year)) === 1).map(yearLink) : [];
-  const changes = year && page === 1 ? editionChanges(index,year,songs) : '';
+  const changes = inaugural
+    ? `<p>De eerste Top 2000 telde af vanaf ${songLink(songs.at(-1))} van ${escape(songs.at(-1).artist)}. ${link(pagePath(base, Math.ceil(songs.length / pageSize)) + '#positie-2000', 'Ga naar nummer 2.000')} of bekijk ${link(official + '?edition=top-2000-van-1999-12-25', 'de editie van 1999 bij NPO Radio 2')}.</p>`
+    : year && page === 1 ? editionChanges(index,year,songs) : '';
   const pages = pager(base,page,songs.length);
   const related = adjacent.length ? '<p class="links">Aangrenzende edities '+adjacent.join(' ')+'</p>' : '';
   const notes = `<details class="archive-notes"><summary>${year ? 'Over de editie van ' + year : 'Over de lijst aller tijden'}</summary><div>${changes || '<p>'+link('/over-de-lijst','Bronnen en puntentelling')+'</p>'}${related}<p>${link('/export/top2000-'+(year || 'all-time')+'.xspf','Download als XSPF')}</p></div></details>`;
-  return { heading, description, intro: detail, crumbs,
+  return { heading, title, description, intro: detail, crumbs,
     body: notes + `<details class="archive-notes"><summary>Bladeren per 100 posities</summary>${pages}</details>`,
     chart: { year:year || 'all-time', start:start + 1, count:slice.length, range:range[0].toUpperCase()+range.slice(1), cards:musicCards(slice,year,mediaFor), pager:pages } };
 }
@@ -183,9 +194,15 @@ export function records(index) {
   const latest = index.editions.get(index.latest), previous = index.years[1];
   const rises = latest.filter(s=>s.rankings[previous]>s.rankings[index.latest] && s.rankings[previous]<=2000)
     .sort((a,b)=>(b.rankings[previous]-b.rankings[index.latest])-(a.rankings[previous]-a.rankings[index.latest])).slice(0,10);
+  const podium = table(['Editie', 'Nummer 1', 'Nummer 2'], index.years.map(year => {
+    const [winner, runnerUp] = index.editions.get(year);
+    return [yearLink(year), songLink(winner) + ' · ' + escape(winner.artist), songLink(runnerUp) + ' · ' + escape(runnerUp.artist)];
+  }));
+  const comparison = hasEditionComparison(index) ? `<p>${link(comparisonPath, 'Vergelijk de top tien van 1999 met de lijst van ' + index.latest)}.</p>` : '';
   return { heading:'Top 2000-statistieken en records', description:`Welke plaat stond het vaakst op nummer 1? Bekijk alle winnaars sinds 1999 en de grootste stijgers van ${index.latest}.`,
     intro:`In ${index.years.length} edities stonden ${wins.size} verschillende nummers op de eerste plaats. Bekijk de winnaars en de grootste stijgers.`, body: '<h2>Welke nummers wonnen de Top 2000?</h2>' +
-      table(['Nummer','Artiest','Keer op 1','Edities'],[...wins].sort((a,b)=>b[1].length-a[1].length).map(([s,ys])=>[songLink(s),link(artistPath(s.artist),s.artist),ys.length,ys.map(y=>link(yearPath(y),y)).join(', ')])) +
+    table(['Nummer','Artiest','Keer op 1','Edities'],[...wins].sort((a,b)=>b[1].length-a[1].length).map(([s,ys])=>[songLink(s),link(artistPath(s.artist),s.artist),ys.length,ys.map(y=>link(yearPath(y),y)).join(', ')])) +
+    '<h2 id="nummers-1-per-jaar">De nummers 1 en 2 van de Top 2000 per jaar</h2>' + podium + comparison +
       `<h2>De grootste stijgers van ${index.latest}</h2><p>Deze nummers stonden ook in ${previous}. De stijging is het verschil tussen de twee jaarposities.</p>`+
       table(['Nummer','Artiest',previous,index.latest,'Stijging'],rises.map(s=>[songLink(s),link(artistPath(s.artist),s.artist),format(s.rankings[previous]),format(s.rankings[index.latest]),'+'+format(s.rankings[previous]-s.rankings[index.latest])])) };
 }

@@ -2,6 +2,9 @@ export const siteOrigin = 'https://top2000allertijden.nl';
 export const homeTitle = 'Top 2000 Allertijden | Ranglijst en jaarlijsten sinds 1999';
 export const homeDescription = 'Alle edities van de NPO Radio 2 Top 2000 sinds 1999 tellen mee voor één ranglijst. Zoek je favoriete plaat en vergelijk de noteringen per jaar.';
 export const announcedEdition = 2026;
+export const firstEdition = '1999';
+export const comparisonPath = '/top-2000/toen-en-nu';
+export const firstEditionGraphic = '/Image/top-2000-1999-top-drie.png';
 
 export function slug(value) {
   const clean = value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
@@ -33,3 +36,15 @@ export function withArchivePaths(songs) {
 export function artistPath(artist) { return '/artiest/' + slug(artist); }
 export function yearPath(year) { return '/top-2000/' + year; }
 export function pagePath(path, page) { return page === 1 ? path : path + '/pagina/' + page; }
+
+export function chartShareUrl({ chartPath, year, song, query, hash }) {
+  const url = new URL(siteOrigin);
+  if (song) {
+    url.pathname = songPath(song);
+  } else {
+    url.pathname = chartPath || (year === 'all-time' ? '/' : yearPath(year));
+    if (query.trim()) url.searchParams.set('q', query.trim());
+    if (/^#(?:ranglijst|nieuws|positie-[1-9]\d*)$/.test(hash)) url.hash = hash;
+  }
+  return url.href;
+}

@@ -27,7 +27,7 @@ export function staticArchiveHome() {
         return {
           html: html.replace('<!--archive-head-->', () => homepageHead())
             .replace('<!--archive-home-->', () => homeSnapshot(snapshot, hero, song => media.tracks[songKey(song.artist, song.title)]))
-            .replace('<!--site-footer-->', () => footer()),
+            .replace('<!--site-footer-->', () => footer(snapshot)),
           tags: [{
             tag: 'link',
             injectTo: 'head',

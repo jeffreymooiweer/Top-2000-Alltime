@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { coverThumbnail } from '../utils/imageSizes.js';
-import { artistPath, homeDescription, homeTitle, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
-import { pageSize } from './archive-index.js';
+import { artistPath, comparisonPath, firstEdition, firstEditionGraphic, homeDescription, homeTitle, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
+import { hasEditionComparison, pageSize } from './archive-index.js';
 
 export const archiveStyles = readFileSync(join(process.cwd(), 'public/archief.css'), 'utf8');
 export const bannerDecoration = readFileSync(join(process.cwd(), 'public/Image/radio-header.svg'), 'utf8');
@@ -40,8 +40,9 @@ export function header(featured, current = '/') {
   </nav>`;
 }
 
-export function footer() {
-  return `<footer class="archive-foot"><div><a class="foot-brand" href="/"><img src="/Image/top2000-header.webp" alt="Top 2000 Allertijden" width="128" height="64" loading="lazy"></a><nav aria-label="Meer over de Top 2000">${link('/jaarlijsten','Jaarlijsten')}${link('/allertijden','Lijst aller tijden')}${link('/artiesten','Artiesten')}${link('/statistieken','Statistieken en records')}${link('/over-de-lijst','Bronnen en puntentelling')}</nav><p>Onafhankelijk Top 2000-archief van Jeffrey Mooiweer. ${link(official,'NPO Radio 2')}</p></div></footer>`;
+export function footer(index) {
+  const comparison = hasEditionComparison(index) ? link(comparisonPath, 'De Top 2000 van 1999, toen en nu') : '';
+  return `<footer class="archive-foot"><div><a class="foot-brand" href="/"><img src="/Image/top2000-header.webp" alt="Top 2000 Allertijden" width="128" height="64" loading="lazy"></a><nav aria-label="Meer over de Top 2000">${link('/jaarlijsten','Jaarlijsten')}${link('/allertijden','Lijst aller tijden')}${link('/artiesten','Artiesten')}${link('/statistieken','Statistieken en records')}${comparison}${link('/over-de-lijst','Bronnen en puntentelling')}</nav><p>Onafhankelijk Top 2000-archief van Jeffrey Mooiweer. ${link(official,'NPO Radio 2')}</p></div></footer>`;
 }
 
 export function jsonScript(object) {
@@ -49,10 +50,15 @@ export function jsonScript(object) {
 }
 
 export function meta(path, title, description) {
-  const url = escape(siteOrigin + path), image = siteOrigin + '/Image/top2000.png';
+  const url = escape(siteOrigin + path);
+  const firstEditionCard = path === yearPath(firstEdition) || path === comparisonPath;
+  const image = siteOrigin + (firstEditionCard ? firstEditionGraphic : '/Image/top2000.png');
+  const alt = firstEditionCard ? 'De top drie van 1999 met Bohemian Rhapsody, Hotel California en Child in Time.' : 'Top 2000 Allertijden';
+  const dimensions = firstEditionCard ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : '';
   return `<title>${escape(title)}</title><meta name="description" content="${escape(description)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:locale" content="nl_NL"><meta property="og:site_name" content="Top 2000 Allertijden"><meta property="og:url" content="${url}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:image" content="${image}">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escape(title)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${image}">`;
+<meta property="og:image:alt" content="${alt}">${dimensions}
+<meta name="twitter:card" content="${firstEditionCard ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${escape(title)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${image}"><meta name="twitter:image:alt" content="${alt}">`;
 }
 
 export function layout(index, path, { title, heading, description, intro = '', body = '', crumbs = [], entity, status = 200, chart, artwork = '' }) {
@@ -67,7 +73,7 @@ export function layout(index, path, { title, heading, description, intro = '', b
     <div class="fallback-filters"><h2>De ranglijst</h2><a class="fallback-year" href="/jaarlijsten">Jaar <strong>${chart.year === 'all-time' ? 'Allertijden' : escape(chart.year)}</strong><span aria-hidden="true">⌄</span></a>
       <form class="archive-search" action="/zoeken" role="search"><label for="fallback-search">Zoek een artiest of nummer</label><div><input id="fallback-search" name="q" type="search" placeholder="Zoeken" required><button>Zoeken</button></div></form></div>
     <div class="fallback-results"><p>${escape(chart.range)}</p>${chart.pager}${chart.cards}${chart.pager}</div></section><div id="root" data-chart-year="${escape(chart.year)}" data-chart-start="${chart.start}" data-chart-count="${chart.count}"></div>` : '';
-  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#e60028">${head}<link rel="icon" sizes="192x192" href="/Image/top2000-icon-192.png"><link rel="preload" href="/fonts/oswald-latin-v57.woff2" as="font" type="font/woff2" crossorigin>${chartAssets}<style>${archiveStyles}</style></head><body class="archive-page"><a class="skip" href="#inhoud">Naar de inhoud</a>${header(index.featured,path)}<main id="inhoud" class="archive-stage"><header class="archive-banner${artwork ? ' record-banner' : ''}"><div class="archive-decoration" aria-hidden="true">${bannerDecoration}</div><nav class="crumbs" aria-label="Kruimelpad">${breadcrumbs.join('<span aria-hidden="true">/</span>')}</nav>${artwork}<h1>${escape(heading)}</h1>${intro ? '<p class="archive-intro">'+intro+'</p>' : ''}</header><div class="archive-copy${chart ? ' chart-context' : ''}">${body}</div>${player}</main>${footer()}</body></html>`;
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#e60028">${head}<link rel="icon" sizes="192x192" href="/Image/top2000-icon-192.png"><link rel="preload" href="/fonts/oswald-latin-v57.woff2" as="font" type="font/woff2" crossorigin>${chartAssets}<style>${archiveStyles}</style></head><body class="archive-page"><a class="skip" href="#inhoud">Naar de inhoud</a>${header(index.featured,path)}<main id="inhoud" class="archive-stage"><header class="archive-banner${artwork ? ' record-banner' : ''}"><div class="archive-decoration" aria-hidden="true">${bannerDecoration}</div><nav class="crumbs" aria-label="Kruimelpad">${breadcrumbs.join('<span aria-hidden="true">/</span>')}</nav>${artwork}<h1>${escape(heading)}</h1>${intro ? '<p class="archive-intro">'+intro+'</p>' : ''}</header><div class="archive-copy${chart ? ' chart-context' : ''}">${body}</div>${player}</main>${footer(index)}</body></html>`;
 }
 
 export function table(headings, rows) {

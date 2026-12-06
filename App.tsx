@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { SongData } from './types';
 import { API_BASE } from './services/api';
-import { homeDescription, homeTitle, siteOrigin, songPath, yearPath } from './utils/archivePaths.js';
+import { chartShareUrl, homeDescription, homeTitle, siteOrigin, songPath, yearPath } from './utils/archivePaths.js';
 import { loadCatalog } from './services/catalogService';
 import {
   createSpotifyPlaylist,
@@ -434,6 +434,16 @@ const App = ({ chart }: { chart?: ChartPage }) => {
   const toggleShare = useCallback(() => { setIsShareOpen(prev => !prev); setIsDownloadOpen(false); }, []);
   const toggleDownload = useCallback(() => { setIsDownloadOpen(prev => !prev); setIsShareOpen(false); }, []);
 
+  const shareUrl = chartShareUrl({
+    chartPath: chart ? window.location.pathname : '',
+    year: selectedYear,
+    song: selectedSong,
+    query: debouncedSearchQuery,
+    hash: window.location.hash,
+  });
+  const shareTitle = selectedSong ? selectedSong.title + ' van ' + selectedSong.artist + ' in de Top 2000'
+    : selectedYear === 'all-time' ? 'De Top 2000 aller tijden' : 'De Top 2000 van ' + selectedYear;
+
   // Soundiiz / Playlist URL Logic
   const soundiizUrl = useMemo(() => {
     const yearLabel = selectedYear === 'all-time' ? 'all-time' : selectedYear;
@@ -699,7 +709,7 @@ const App = ({ chart }: { chart?: ChartPage }) => {
                          {isShareOpen && (
                              <div ref={shareDropdownRef} className="absolute top-full right-0 mt-2 w-64 bg-white rounded-lg shadow-xl overflow-hidden animate-fade-in-up origin-top-right ring-1 ring-black/5">
                                  <a 
-                                    href={`https://twitter.com/intent/tweet?text=${encodeURIComponent("Check de Top 2000 Allertijden!")}`} 
+                                    href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareTitle)}&url=${encodeURIComponent(shareUrl)}`}
                                     target="_blank" 
                                     rel="noreferrer"
                                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 w-full text-left text-gray-700 transition group"
@@ -708,7 +718,7 @@ const App = ({ chart }: { chart?: ChartPage }) => {
                                      <span className="font-medium group-hover:text-black">Deel via X</span>
                                  </a>
                                  <a 
-                                    href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`} 
+                                    href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
                                     target="_blank" 
                                     rel="noreferrer"
                                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 w-full text-left text-gray-700 border-t border-gray-100 transition group"
@@ -717,7 +727,7 @@ const App = ({ chart }: { chart?: ChartPage }) => {
                                      <span className="font-medium group-hover:text-blue-700">Deel via Facebook</span>
                                  </a>
                                  <a 
-                                    href={`https://wa.me/?text=${encodeURIComponent("Check de Top 2000 Allertijden! " + window.location.href)}`} 
+                                    href={`https://wa.me/?text=${encodeURIComponent(shareTitle + ' ' + shareUrl)}`}
                                     target="_blank" 
                                     rel="noreferrer"
                                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 w-full text-left text-gray-700 border-t border-gray-100 transition group"

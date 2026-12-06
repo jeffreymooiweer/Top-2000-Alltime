@@ -1,4 +1,4 @@
-import { artistPath, announcedEdition, pagePath, slug, songPath, withArchivePaths, yearPath } from '../utils/archivePaths.js';
+import { artistPath, announcedEdition, comparisonPath, firstEdition, pagePath, slug, songPath, withArchivePaths, yearPath } from '../utils/archivePaths.js';
 import { getCatalog } from './catalog.js';
 
 export const pageSize = 100;
@@ -38,6 +38,10 @@ export function buildArchive(songs) {
   return { rows, recordings, ids, artists, editions, years, letters, latest, featured };
 }
 
+export function hasEditionComparison(index) {
+  return index.editions.has(firstEdition) && Number(index.latest) > Number(firstEdition);
+}
+
 let cached, version, expires = 0, pending;
 export async function currentArchive() {
   if (cached && Date.now() < expires) return cached;
@@ -59,7 +63,7 @@ export function sitemapGroups(index) {
   const charts = index.years.flatMap(year => pages(yearPath(year), index.editions.get(year).length));
   if (!index.editions.has(String(index.featured))) charts.unshift(yearPath(index.featured));
   return {
-    overzichten: [...hubs, ...pages('/allertijden', index.rows.length).slice(1), ...[...index.letters.keys()].sort().map(letter => '/artiesten/' + letter)],
+    overzichten: [...hubs, ...(hasEditionComparison(index) ? [comparisonPath] : []), ...pages('/allertijden', index.rows.length).slice(1), ...[...index.letters.keys()].sort().map(letter => '/artiesten/' + letter)],
     jaarlijsten: charts,
     artiesten: [...index.artists.keys()],
     nummers: [...index.recordings.keys()],

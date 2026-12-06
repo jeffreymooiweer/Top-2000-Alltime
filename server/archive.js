@@ -1,7 +1,8 @@
-import { announcedEdition, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
+import { announcedEdition, comparisonPath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
 import { songKey } from '../utils/itunesMatch.js';
 import { cachedMedia, cachedRow } from './media-index.js';
-import { currentArchive, sitemapGroups } from './archive-index.js';
+import { currentArchive, hasEditionComparison, sitemapGroups } from './archive-index.js';
+import { compareFirstEdition, comparisonCsv, comparisonDownload, comparisonPage } from './archive-comparison.js';
 import { escape, layout, link, musicCards } from './archive-html.js';
 import { artistDirectory, artistPage, editionCalendar, methodology, ranking, records, songPage, yearOverview } from './archive-pages.js';
 
@@ -72,6 +73,15 @@ export async function archiveResponse(path, params, index, loadMedia) {
     if (number === '1' && (!year || index.editions.has(year) || year===String(index.featured))) return redirect('/'+base);
     if (year===String(announcedEdition) && !index.editions.has(year) && !number) page = editionCalendar(index);
     else page = ranking(index,year,Number(number || 1),await getMedia());
+  } else if ((path === comparisonPath || path === comparisonDownload) && hasEditionComparison(index)) {
+    const comparison = compareFirstEdition(index);
+    if (path === comparisonDownload) {
+      const file = response(comparisonCsv(comparison), 'text/csv');
+      file.headers.set('Content-Disposition', `attachment; filename="top-2000-1999-${comparison.latest}.csv"`);
+      file.headers.set('X-Robots-Tag', 'noindex, follow');
+      return file;
+    }
+    page = comparisonPage(comparison);
   } else if (path==='/jaarlijsten') page=yearOverview(index,await getMedia());
   else if (path==='/artiesten' || /^\/artiesten\/(?:[a-z]|0-9)$/.test(path)) page=artistDirectory(index,path.split('/')[2]);
   else if (index.artists.has(path)) page=artistPage(index,index.artists.get(path),await getMedia());
