@@ -29,15 +29,28 @@ export function yearOverview(index, mediaFor) {
 }
 
 export function editionCalendar(index) {
-  const faq = official + '/veelgestelde-vragen';
-  return { heading:'Top 2000 2026', title:'Top 2000 2026 | Stemweek, bekendmaking en uitzending', crumbs:[yearHub],
-    description:'Wanneer verschijnt de Top 2000 van 2026? Bekijk de data van de stemweek, de bekendmaking van de lijst op 14 december en de uitzending van NPO Radio 2.',
-    intro:'De volledige lijst verschijnt op maandag 14 december. Dit zijn de Nederlandse tijden die NPO Radio 2 heeft aangekondigd.',
-    body:`<p class="actions">${link(yearPath(index.latest),'Bekijk de Top 2000 van '+index.latest)}</p>` +
-      '<h2>De kalender van de Top 2000 van 2026</h2>' + table(['Wanneer','Wat gebeurt er?'],[
-        ['30 november, 08.45 uur','De stemweek begint.'],['7 december, 16.00 uur','De stemming sluit. Tussen 17.00 en 18.00 uur maakt NPO Radio 2 de top tien bekend.'],
-        ['14 december','NPO Radio 2 publiceert de complete lijst.'],['25 tot en met 31 december','De uitzending begint om middernacht op eerste kerstdag. De nummer 1 hoor je vlak voor de jaarwisseling.']
-      ]) + `<p>Bronnen: ${link(faq,'Veelgestelde vragen van NPO Radio 2')} en ${link(official,'de officiële Top 2000-site')}.</p><h2>Wie won de afgelopen drie edities?</h2>` + leaderTable(index,index.years.slice(0,3)) };
+  const announcement = 'https://www.nporadio2.nl/nieuws/top2000/863f9980-b7c1-42e8-aa02-e8cba4dd074e/dit-is-de-top-10-van-de-npo-radio-2-top-2000-van-2026';
+  // This announcement is separate from the complete editions used for archive scores.
+  const announced = [
+    ['Queen', 'Bohemian Rhapsody'], ['Billy Joel', 'Piano Man'], ['Eagles', 'Hotel California'],
+    ['Coldplay', 'Fix You'], ['Pearl Jam', 'Black'], ['Boudewijn de Groot', 'Avond'],
+    ['Danny Vera', 'Roller Coaster'], ['Led Zeppelin', 'Stairway to Heaven'],
+    ['Pink Floyd', 'Wish You Were Here'], ['Dolly Parton', 'Jolene'],
+  ];
+  const rows = announced.map(([artist, title], position) => {
+    const song = index.recordings.get(songPath({ artist, title }));
+    return [String(position + 1), song ? songLink(song) : escape(title), escape(artist), song?.rankings['2025'] ?? '–'];
+  });
+  return { heading:'Top 2000 van 2026', title:'Top 2000 2026 – de officiële top 10 en de datum van de volledige lijst', crumbs:[yearHub],
+    description:'Bekijk de officiële top 10 van de Top 2000 van 2026. Queen staat op 1 en Jolene stijgt van 98 naar 10. De volledige lijst verschijnt op 14 december.',
+    intro:'Queen staat met Bohemian Rhapsody voor de 23e keer op nummer 1. Jolene van Dolly Parton stijgt van plek 98 naar 10 en haalt voor het eerst de top tien.',
+    body:'<h2>De officiële top 10 van 2026</h2>' + table(['2026','Nummer','Artiest','2025'], rows) +
+      `<p>${link(announcement, 'Bekijk de bekendmaking van NPO Radio 2 op 7 december')}.</p>` +
+      '<h2>Wanneer verschijnt de volledige Top 2000?</h2><p>NPO Radio 2 publiceert de 2.000 noteringen op maandag 14 december tussen 12.30 en 13.00 uur. Vanaf woensdag 9 december om 13.00 uur kun je op ' +
+      link('https://staatieindetop2000.nl/', 'Staat ie in de Top 2000?') + ' al opzoeken of je favoriet de lijst heeft gehaald.</p>' +
+      '<p>De uitzending begint om middernacht op eerste kerstdag. De nummer 1 hoor je op 31 december vlak voor de jaarwisseling.</p>' +
+      `<p class="actions">${link(yearPath(index.latest),'Bekijk de volledige Top 2000 van '+index.latest)}</p><h2>Wie won de afgelopen drie complete edities?</h2>` +
+      leaderTable(index,index.years.slice(0,3)) };
 }
 
 function editionChanges(index, year, chart) {
