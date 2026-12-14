@@ -61,7 +61,7 @@ function pages(path, count) {
 
 export function sitemapGroups(index) {
   const charts = index.years.flatMap(year => pages(yearPath(year), index.editions.get(year).length));
-  if (!index.editions.has(String(index.featured))) charts.unshift(yearPath(index.featured));
+  if (!index.editions.has(String(index.featured))) charts.unshift(...pages(yearPath(index.featured), 2000));
   return {
     overzichten: [...hubs, ...(hasEditionComparison(index) ? [comparisonPath] : []), ...pages('/allertijden', index.rows.length).slice(1), ...[...index.letters.keys()].sort().map(letter => '/artiesten/' + letter)],
     jaarlijsten: charts,

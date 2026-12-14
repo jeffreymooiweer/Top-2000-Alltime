@@ -1,5 +1,6 @@
 import { coverThumbnail } from '../utils/imageSizes.js';
 import { artistPath, comparisonPath, firstEdition, pagePath, siteOrigin, songPath, yearPath } from '../utils/archivePaths.js';
+import { comparisonDownload } from './archive-comparison.js';
 import { hasEditionComparison, pageSize } from './archive-index.js';
 import { coverImage, escape, format, link, musicCards, official, pager, songLink, table, wiki, yearLink } from './archive-html.js';
 
@@ -16,7 +17,7 @@ function leaderTable(index, years) {
 
 export function yearOverview(index, mediaFor) {
   const announced = !index.editions.has(String(index.featured)) ?
-    `<a class="calendar-link" href="${yearPath(index.featured)}"><span class="calendar-year">${index.featured}</span><span>Stemweek en uitzending</span><span aria-hidden="true">›</span></a>` : '';
+    `<a class="calendar-link" href="${yearPath(index.featured)}"><span class="calendar-year">${index.featured}</span><span>Bekijk de volledige lijst</span><span aria-hidden="true">›</span></a>` : '';
   const cards = index.years.map(year => {
     const winner = index.editions.get(year)[0];
     return `<li class="edition-card"><a class="edition-link" href="${yearPath(year)}" aria-label="Bekijk de Top 2000 van ${year}"><strong>${year}</strong><span aria-hidden="true">›</span></a>
@@ -26,31 +27,6 @@ export function yearOverview(index, mediaFor) {
   return { heading:'Top 2000 jaarlijsten vanaf 1999', description:`Alle ${index.years.length} complete edities van de Top 2000 van NPO Radio 2. Kies een jaar voor alle 2.000 noteringen en bekijk wie er op nummer 1 stond.`,
     intro:`Kies een editie voor alle 2.000 platen. Bekijk ook ${link('/statistieken#nummers-1-per-jaar', 'de nummers 1 en 2 van elk jaar')}.${first}`,
     body:announced+'<ul class="edition-grid">'+cards+'</ul>' };
-}
-
-export function editionCalendar(index) {
-  const announcement = 'https://www.nporadio2.nl/nieuws/top2000/863f9980-b7c1-42e8-aa02-e8cba4dd074e/dit-is-de-top-10-van-de-npo-radio-2-top-2000-van-2026';
-  // This announcement is separate from the complete editions used for archive scores.
-  const announced = [
-    ['Queen', 'Bohemian Rhapsody'], ['Billy Joel', 'Piano Man'], ['Eagles', 'Hotel California'],
-    ['Coldplay', 'Fix You'], ['Pearl Jam', 'Black'], ['Boudewijn de Groot', 'Avond'],
-    ['Danny Vera', 'Roller Coaster'], ['Led Zeppelin', 'Stairway to Heaven'],
-    ['Pink Floyd', 'Wish You Were Here'], ['Dolly Parton', 'Jolene'],
-  ];
-  const rows = announced.map(([artist, title], position) => {
-    const song = index.recordings.get(songPath({ artist, title }));
-    return [String(position + 1), song ? songLink(song) : escape(title), escape(artist), song?.rankings['2025'] ?? '–'];
-  });
-  return { heading:'Top 2000 van 2026', title:'Top 2000 2026 – de officiële top 10 en de datum van de volledige lijst', crumbs:[yearHub],
-    description:'Bekijk de officiële top 10 van de Top 2000 van 2026. Queen staat op 1 en Jolene stijgt van 98 naar 10. De volledige lijst verschijnt op 14 december.',
-    intro:'Queen staat met Bohemian Rhapsody voor de 23e keer op nummer 1. Jolene van Dolly Parton stijgt van plek 98 naar 10 en haalt voor het eerst de top tien.',
-    body:'<h2>De officiële top 10 van 2026</h2>' + table(['2026','Nummer','Artiest','2025'], rows) +
-      `<p>${link(announcement, 'Bekijk de bekendmaking van NPO Radio 2 op 7 december')}.</p>` +
-      '<h2>Wanneer verschijnt de volledige Top 2000?</h2><p>NPO Radio 2 publiceert de 2.000 noteringen op maandag 14 december tussen 12.30 en 13.00 uur. Vanaf woensdag 9 december om 13.00 uur kun je op ' +
-      link('https://staatieindetop2000.nl/', 'Staat ie in de Top 2000?') + ' al opzoeken of je favoriet de lijst heeft gehaald.</p>' +
-      '<p>De uitzending begint om middernacht op eerste kerstdag. De nummer 1 hoor je op 31 december vlak voor de jaarwisseling.</p>' +
-      `<p class="actions">${link(yearPath(index.latest),'Bekijk de volledige Top 2000 van '+index.latest)}</p><h2>Wie won de afgelopen drie complete edities?</h2>` +
-      leaderTable(index,index.years.slice(0,3)) };
 }
 
 function editionChanges(index, year, chart) {
@@ -99,9 +75,12 @@ export function ranking(index, year, page, mediaFor) {
   } else if (year) {
     title = inaugural ? 'Top 2000 van 1999 – de eerste lijst met alle 2.000 nummers' : `Top 2000 van ${year} – de complete lijst met 2.000 nummers`;
     description = inaugural
-      ? `Zoek in de eerste Top 2000 uit 1999, van ${label(songs[0])} op 1 tot ${label(songs.at(-1))} op 2.000. Bekijk alle noteringen.`
+      ? `Zoek in de eerste Top 2000 uit 1999, van ${label(songs[0])} op 1 tot ${label(songs.at(-1))} op 2.000. Blader op positie of download de lijst als CSV.`
       : `De volledige Top 2000 van ${year}, met alle 2.000 nummers. ${label(songs[0])} staat op nummer 1. Bekijk de posities en vergelijk met andere edities.`;
     detail = `${songLink(songs[0])} van ${escape(songs[0].artist)} staat op nummer 1 in ${year}. ${songLink(songs[1])} en ${songLink(songs[2])} maken de top drie compleet.`;
+    if (inaugural && hasEditionComparison(index)) {
+      detail += ' ' + link(comparisonDownload, 'Download alle 2.000 noteringen van 1999 als CSV') + '.';
+    }
     if (hasEditionComparison(index) && (inaugural || year === index.latest)) {
       detail += ` ${link(comparisonPath, 'Welke platen uit 1999 staan ook in de Top 2000 van ' + index.latest + '?')}`;
     }

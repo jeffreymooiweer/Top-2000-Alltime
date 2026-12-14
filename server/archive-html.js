@@ -103,17 +103,17 @@ export function musicCards(songs, year, mediaFor = () => null) {
   return '<ol class="track-list">' + rows.join('') + '</ol>';
 }
 
-export function pager(base, current, total) {
+export function pager(base, current, total, suffix = '') {
   const count = Math.ceil(total / pageSize);
   if (count < 2) return '';
   const numbered = Array.from({ length:count }, (_, i) => i+1).filter(p => p === 1 || p === count || Math.abs(current - p) <= 2);
   const parts = [];
-  if (current > 1) parts.push(link(pagePath(base,current-1),'Vorige'));
+  if (current > 1) parts.push(link(pagePath(base,current-1) + suffix,'Vorige'));
   numbered.forEach((p, i) => {
     if (i && p > numbered[i-1]+1) parts.push('<span aria-hidden="true">…</span>');
-    parts.push(p === current ? `<strong aria-current="page">${p}</strong>` : link(pagePath(base,p),String(p)));
+    parts.push(p === current ? `<strong aria-current="page">${p}</strong>` : link(pagePath(base,p) + suffix,String(p)));
   });
-  if (current < count) parts.push(link(pagePath(base,current+1),'Volgende'));
+  if (current < count) parts.push(link(pagePath(base,current+1) + suffix,'Volgende'));
   return `<nav class="pager" aria-label="Pagina’s">${parts.join(' ')}</nav>`;
 }
 

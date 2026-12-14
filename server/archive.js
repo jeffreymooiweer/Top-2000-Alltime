@@ -4,7 +4,9 @@ import { cachedMedia, cachedRow } from './media-index.js';
 import { currentArchive, hasEditionComparison, sitemapGroups } from './archive-index.js';
 import { compareFirstEdition, comparisonCsv, comparisonDownload, comparisonPage } from './archive-comparison.js';
 import { escape, layout, link, musicCards } from './archive-html.js';
-import { artistDirectory, artistPage, editionCalendar, methodology, ranking, records, songPage, yearOverview } from './archive-pages.js';
+import { artistDirectory, artistPage, methodology, ranking, records, songPage, yearOverview } from './archive-pages.js';
+
+import { publishedEdition } from './published-edition.js';
 
 export function isArchivePath(path) {
   return /^\/(?:allertijden|jaarlijsten|top-2000|artiesten|artiest|nummer|statistieken|over-de-lijst|zoeken|sitemaps|sitemap\.xml)(?:\/|$)/.test(path);
@@ -71,7 +73,9 @@ export async function archiveResponse(path, params, index, loadMedia) {
   if (rankingPath) {
     const [,base,year,number] = rankingPath;
     if (number === '1' && (!year || index.editions.has(year) || year===String(index.featured))) return redirect('/'+base);
-    if (year===String(announcedEdition) && !index.editions.has(year) && !number) page = editionCalendar(index);
+    if (year===String(announcedEdition) && !index.editions.has(year)) {
+      page = await publishedEdition(index, Number(number || 1), params.get('q') || '');
+    }
     else page = ranking(index,year,Number(number || 1),await getMedia());
   } else if ((path === comparisonPath || path === comparisonDownload) && hasEditionComparison(index)) {
     const comparison = compareFirstEdition(index);
@@ -95,5 +99,5 @@ export async function archiveResponse(path, params, index, loadMedia) {
     const missing = { status:404, heading:'Pagina niet gevonden', body:`<p>Deze pagina staat niet in het archief. ${link('/jaarlijsten','Bekijk alle jaarlijsten')} of ${link('/zoeken','zoek op artiest en nummer')}.</p>` };
     return response(layout(index,path,missing),'text/html',404);
   }
-  return response(layout(index,path,page),'text/html',200,path==='/zoeken' || Boolean(page.chart && (params.has('q') || params.has('song'))));
+  return response(layout(index,path,page),'text/html',200,path==='/zoeken' || Boolean(rankingPath && (params.has('q') || params.has('song'))));
 }

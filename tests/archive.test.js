@@ -61,7 +61,13 @@ test('direct links give real chart data, canonicals, breadcrumbs and navigation 
   const upcoming = await (await fetchPage('/top-2000/2026')).text();
   if (!archive.editions.has('2026')) {
     assert.match(upcoming,/14 december/);
-    assert.doesNotMatch(upcoming,/pagina\/2"/);
+    assert.match(upcoming, /pagina\/2"/);
+    const lastPage = await (await fetchPage('/top-2000/2026/pagina/20')).text();
+    assert.match(lastPage, /<td>2\.000<\/td><td>Touch Me<\/td><td>The Doors<\/td>/);
+    assert.equal((await fetchPage('/top-2000/2026/pagina/21')).status, 404);
+    const filtered = await fetchPage('/top-2000/2026', 'q=Jolene');
+    assert.match(filtered.headers.get('X-Robots-Tag'), /noindex/);
+    assert.match(await filtered.text(), /<td>10<\/td><td>Jolene<\/td><td>Dolly Parton<\/td>/);
   }
 });
 
