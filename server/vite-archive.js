@@ -26,8 +26,8 @@ export function staticArchiveHome() {
         const hero = renderToStaticMarkup(createElement(ArchiveHero, { decoration: bannerDecoration, mobileLogo }));
         return {
           html: html.replace('<!--archive-head-->', () => homepageHead())
-            .replace('<!--archive-home-->', () => homeSnapshot(snapshot, hero, song => media.tracks[songKey(song.artist, song.title)]))
-            .replace('<!--site-footer-->', () => footer(snapshot)),
+            .replace('<!--archive-home-->', () => '<!--home:start-->' + homeSnapshot(snapshot, '<!--hero:start-->' + hero + '<!--hero:end-->', song => media.tracks[songKey(song.artist, song.title)]) + '<!--home:end-->')
+            .replace('<!--site-footer-->', () => '<!--footer:start-->' + footer(snapshot) + '<!--footer:end-->'),
           tags: [{
             tag: 'link',
             injectTo: 'head',

@@ -1,9 +1,9 @@
 import { packCatalog } from '../utils/compactCatalog.js';
 import { timingSafeEqual } from 'node:crypto';
-import { archiveResponse, isArchivePath, legacyTarget } from './archive.js';
+import { archiveResponse, isArchivePath } from './archive.js';
 import { handleAuth } from './auth.js';
-import { getCatalog, refreshCatalog } from './catalog.js';
-import { refreshMedia } from './refresh-media.js';
+import { getCatalog } from './catalog.js';
+import { catalogStatus, runMaintenance } from './maintenance.js';
 import { catalogWithMedia, publicMedia } from './media-index.js';
 import { acceptMetadata, getMetadata } from './itunes.js';
 import { handleNews, handleAnalyze, handleYouTubeSearch } from './media.js';
@@ -51,7 +51,7 @@ export async function handleRequest(request, env = process.env) {
     return new Response(null, { status: reply.status, headers: reply.headers });
   }
   try {
-    if (isArchivePath(path) || path === '/legacy' || (path === '/' && legacyTarget(url.searchParams))) {
+    if (isArchivePath(path) || path === '/legacy' || path === '/' || path === '/home') {
       if (request.method !== 'GET') return methodNotAllowed('GET, HEAD');
       return await archiveResponse(path, url.searchParams);
     }
@@ -64,14 +64,17 @@ export async function handleRequest(request, env = process.env) {
     if (request.method !== 'GET') return methodNotAllowed('GET, HEAD');
     if (path === '/cron/refresh' || (['/data/all-time','/data/top2000'].includes(path) && url.searchParams.get('force') === 'true')) {
       if (!authorizeRefresh(request, env)) return cacheResponse(new Response('Unauthorized', { status: 401 }));
-      if (path !== '/cron/refresh') return cacheResponse(Response.json((await refreshCatalog()).songs));
-      const deadline = Date.now() + 52000;
-      let rankings;
-      try { rankings = await refreshCatalog(); }
-      catch { rankings = await getCatalog(); }
-      const media = await refreshMedia(rankings.songs, deadline);
-      const saved = Boolean(rankings.saved && media.saved);
-      return cacheResponse(Response.json({ count: rankings.songs.length, updatedAt: rankings.updatedAt, saved, media }, { status: saved ? 200 : 503 }));
+      const full = path === '/cron/refresh';
+      const automatic = full && /^vercel-cron\//i.test(request.headers.get('user-agent') || '');
+      const result = await runMaintenance(automatic ? 'cron' : 'manual', full);
+      if (!result) return cacheResponse(new Response('Refresh already running', { status: 409 }));
+      const { snapshot, entry, recorded, saved } = result;
+      if (!full && saved) return cacheResponse(Response.json(snapshot.songs));
+      return cacheResponse(Response.json({ count: snapshot.songs.length, updatedAt: snapshot.updatedAt, saved, recorded, ...entry },
+        { status: saved ? 200 : 503 }));
+    }
+    if (path === '/data/status') {
+      return cacheResponse(Response.json(await catalogStatus(url.searchParams.get('missing') === '1')), 60);
     }
     if (path === '/data/media') {
       return cacheResponse(Response.json(await publicMedia(url.searchParams.get('changes') === '1')), 900, 300);
@@ -79,12 +82,12 @@ export async function handleRequest(request, env = process.env) {
     if (path === '/data/catalog') {
       const snapshot = await getCatalog();
       const catalog = packCatalog(await catalogWithMedia(snapshot.songs));
-      return cacheResponse(Response.json(catalog, { headers: { 'X-Catalog-Source': snapshot.source } }), 900, 900);
+      return cacheResponse(Response.json(catalog, { headers: { 'X-Catalog-Source': snapshot.source, 'Vercel-Cache-Tag': 'top2000-catalog' } }), 900, 900);
     }
     if (path === '/data/all-time' || path === '/data/top2000') {
       const snapshot = await getCatalog();
       const songs = url.searchParams.get('media') === '1' ? await catalogWithMedia(snapshot.songs) : snapshot.songs;
-      return cacheResponse(Response.json(songs, { headers: { 'X-Catalog-Source': snapshot.source } }), 900, 300);
+      return cacheResponse(Response.json(songs, { headers: { 'X-Catalog-Source': snapshot.source, 'Vercel-Cache-Tag': 'top2000-catalog' } }), 900, 300);
     }
     const file = path.match(/^\/export\/top2000-(all-time|Allertijden|\d{4})\.(json|xspf)$/);
     if (file || path === '/export/soundiiz') {
@@ -94,7 +97,10 @@ export async function handleRequest(request, env = process.env) {
       const snapshot = await getCatalog();
       return cacheResponse(exportPlaylist(snapshot.songs, cors, year, format), 900);
     }
-    if (path === '/news') return cacheResponse(await handleNews(cors), 900, 60);
+    if (path === '/news') {
+      const feed = await handleNews(cors);
+      return cacheResponse(feed, feed.headers.get('X-Cache') === 'STALE' ? 60 : 900, 60);
+    }
     if (['/itunes','/analyze','/youtube/search'].includes(path)) {
       const artist = url.searchParams.get('artist')?.trim(), title = url.searchParams.get('title')?.trim();
       if (!artist || !title || artist.length > 300 || title.length > 300) return cacheResponse(new Response('Invalid artist or title', { status: 400 }));

@@ -26,3 +26,4 @@ dist-ssr
 .env
 .env.*
 !.env.example
+server/data/home-shell.json.gz

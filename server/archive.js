@@ -6,6 +6,7 @@ import { compareFirstEdition, comparisonCsv, comparisonDownload, comparisonPage 
 import { escape, layout, link, musicCards } from './archive-html.js';
 import { artistDirectory, artistPage, methodology, ranking, records, songPage, yearOverview } from './archive-pages.js';
 
+import { publishedHome } from './home.js';
 import { publishedEdition } from './published-edition.js';
 
 export function isArchivePath(path) {
@@ -20,7 +21,10 @@ export function legacyTarget(params) {
 function response(body, type, status = 200, noindex = false) {
   const headers = { 'Content-Type':type+'; charset=utf-8', 'Cache-Control':'public, max-age=60' };
   if (noindex || status !== 200) headers['X-Robots-Tag'] = 'noindex, follow';
-  if (!noindex && status === 200) headers['Vercel-CDN-Cache-Control'] = 'public, s-maxage=3600, stale-while-revalidate=86400';
+  if (!noindex && status === 200) {
+    headers['Vercel-CDN-Cache-Control'] = 'public, s-maxage=3600, stale-while-revalidate=300';
+    headers['Vercel-Cache-Tag'] = 'top2000-catalog';
+  }
   else headers['Cache-Control'] = 'private, no-store';
   return new Response(body,{status,headers});
 }
@@ -69,6 +73,10 @@ export async function archiveResponse(path, params, index, loadMedia) {
   if (xmlBody) return response(xmlBody,'application/xml');
   let page;
   const getMedia = async () => loadMedia || await mediaLookup();
+  if (path === '/home' || (path === '/' && !legacyTarget(params))) {
+    const privateView = ['q', 'weergave', 'code', 'error', 'song', 'year'].some(key => params.has(key));
+    return response(await publishedHome(index, await getMedia()), 'text/html', 200, privateView);
+  }
   const rankingPath = path.match(/^\/(allertijden|top-2000\/(\d{4}))(?:\/pagina\/([1-9]\d*))?$/);
   if (rankingPath) {
     const [,base,year,number] = rankingPath;

@@ -5,7 +5,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { songKey } from '../utils/itunesMatch.js';
 import { readCache, writeCache } from './cache.js';
 
-const changesKey = 'catalog:media-changes:v1';
+const changesKey = 'catalog:media-changes:v2';
 const pageSize = 100;
 let bundled;
 
@@ -69,4 +69,30 @@ export async function publicMedia(changesOnly) {
     const row = cachedRow(index, key);
     return [key, [row[1], row[2]]];
   }));
+}
+
+export function mediaCoverage(songs, index, latest, includeMissing = false) {
+  const counters = () => ({ songs: 0, cached: 0, covers: 0, previews: 0, both: 0 });
+  const result = { all: counters(), beyond500: counters(), debuts: counters() };
+  if (includeMissing) result.missing = [];
+  for (const song of songs) {
+    const row = cachedRow(index, songKey(song.artist, song.title));
+    const debut = song.rankings[latest] != null && !Object.entries(song.rankings)
+      .some(([year, pos]) => Number(year) < latest && pos != null);
+    const groups = [result.all];
+    if (song.allTimeRank > 500) groups.push(result.beyond500);
+    if (debut) groups.push(result.debuts);
+    for (const group of groups) {
+      group.songs++;
+      if (row) group.cached++;
+      if (row?.[1]) group.covers++;
+      if (row?.[2]) group.previews++;
+      if (row?.[1] && row?.[2]) group.both++;
+    }
+    if (includeMissing && (!row?.[1] || !row?.[2])) {
+      result.missing.push({ rank: song.allTimeRank, artist: song.artist, title: song.title,
+        debut, missingCover: !row?.[1], missingPreview: !row?.[2] });
+    }
+  }
+  return result;
 }

@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { readCache, writeCache } from './cache.js';
 import { cleanCatalogSong } from '../utils/textUtils.js';
-import { calculateRankings, fetchRankings } from './rankings.js';
+import { fetchRankings, rankValidatedCatalog } from './rankings.js';
+import release from './data/release.json' with { type: 'json' };
 
-const key = 'catalog:all-time';
+const key = 'catalog:validated:v2';
 const day = 86400;
 let inFlight;
 let seed;
@@ -22,16 +23,21 @@ export function bundledRows() {
 export async function refreshCatalog() {
   if (inFlight) return inFlight;
   inFlight = (async () => {
-    const raw = await fetchRankings();
-    // A changed upstream table must not replace the historical catalog with a fragment.
-    if (raw.length < 2000 || !raw.some(song => song.rankings['1999'] === 1)) {
-      throw new Error('Incomplete historical catalog');
+    const [{ songs: raw, revision }, previous] = await Promise.all([fetchRankings(), getCatalog()]);
+    try {
+      if (revision < previous.revision) throw new Error('Older Wikipedia revision');
+      const result = rankValidatedCatalog(raw, { firstYear: release.first, minimumLatest: previous.validation.latest });
+      const songs = result.songs.map(cleanCatalogSong);
+      const updatedAt = Date.now();
+      const packed = gzipSync(JSON.stringify(songs)).toString('base64');
+      const { validation } = result;
+      const saved = await writeCache(key, { updatedAt, packed, revision, validation }, 30 * day);
+      if (!saved) throw new Error('Catalog write failed');
+      return { songs, updatedAt, revision, validation, saved, changed: revision !== previous.revision, source: 'wikipedia' };
+    } catch (error) {
+      error.revision = revision;
+      throw error;
     }
-    const songs = calculateRankings(raw).map(cleanCatalogSong);
-    const updatedAt = Date.now();
-    const packed = gzipSync(JSON.stringify(songs)).toString('base64');
-    const saved = await writeCache(key, { updatedAt, packed }, 30 * day);
-    return { songs, updatedAt, saved, source: 'wikipedia' };
   })().finally(() => { inFlight = undefined; });
   return inFlight;
 }
@@ -39,14 +45,15 @@ export async function refreshCatalog() {
 export async function getCatalog() {
   const cached = await readCache(key);
   let snapshot;
-  if (cached?.packed) {
+  if (cached?.packed && cached.revision >= release.revision && cached.validation?.latest >= release.latest) {
     try {
-      snapshot = { songs: readRows(Buffer.from(cached.packed, 'base64')), updatedAt: cached.updatedAt, source: 'cache' };
+      snapshot = { songs: readRows(Buffer.from(cached.packed, 'base64')), updatedAt: cached.updatedAt, revision: cached.revision, validation: cached.validation, source: 'cache' };
       if (Date.now() - snapshot.updatedAt < day * 1000) return snapshot;
     } catch {
       console.warn('Unreadable catalog cache; using the release snapshot');
     }
   }
   if (snapshot) return { ...snapshot, source: 'stale' };
-  return { songs: await bundledRows(), source: 'bundled' };
+  const { revision, ...validation } = release;
+  return { songs: await bundledRows(), revision, validation, source: 'bundled' };
 }

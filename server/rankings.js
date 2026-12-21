@@ -1,24 +1,45 @@
-export function calculateRankings(rawSongs) {
-    // Determine the effective data range
-    let maxYear = 0;
-    let maxYearCount = 0;
-
-    const allYears = new Set();
-    rawSongs.forEach(s => {
-       Object.keys(s.rankings).forEach(y => {
-           const yInt = parseInt(y);
-           if(!isNaN(yInt)) allYears.add(yInt);
-       });
-    });
-
-    if (allYears.size > 0) {
-       maxYear = Math.max(...Array.from(allYears));
-       maxYearCount = rawSongs.filter(s => s.rankings[maxYear.toString()] !== undefined && s.rankings[maxYear.toString()] !== null).length;
+// An edition must contain the entire permutation, not just 2,000 non-empty cells.
+export function validateEditions(songs, { firstYear, minimumLatest } = {}) {
+  const editions = new Map(), ids = new Set();
+  for (const song of songs) {
+    if (!song.id || ids.has(song.id)) throw new Error('Duplicate or missing recording ID');
+    ids.add(song.id);
+    for (const [year, rank] of Object.entries(song.rankings)) {
+      if (!/^\d{4}$/.test(year)) throw new Error('Invalid edition year');
+      if (!editions.has(year)) editions.set(year, { year: Number(year), ranks: new Set(), invalid: 0, duplicates: 0 });
+      const entry = editions.get(year);
+      if (rank == null) continue;
+      if (!Number.isInteger(rank) || rank < 1 || rank > 2000) entry.invalid++;
+      else if (entry.ranks.has(rank)) entry.duplicates++;
+      else entry.ranks.add(rank);
     }
+  }
 
-    const isLatestYearIncomplete = maxYearCount < 1500;
-    const effectiveAllTimeYear = isLatestYearIncomplete ? maxYear - 1 : maxYear;
+  const years = [...editions.keys()].map(Number).sort((a, b) => a - b);
+  const first = firstYear ?? years[0];
+  const latest = years.at(-1);
+  if (!years.length || years[0] !== first || latest < (minimumLatest ?? first)) {
+    throw new Error('Missing historical editions');
+  }
+  for (let year = first; year <= latest; year++) {
+    const data = editions.get(String(year));
+    const unique = data?.ranks.size ?? 0;
+    if (unique !== 2000 || data.invalid || data.duplicates) {
+      const error = new Error('Incomplete or invalid edition ' + year);
+      error.validation = { year, unique, missing: 2000 - unique, invalid: data?.invalid ?? 0, duplicates: data?.duplicates ?? 0 };
+      throw error;
+    }
+  }
+  return { first, latest, editions: years.length, positions: years.length * 2000, songs: songs.length };
+}
 
+export function calculateRankings(rawSongs, options) {
+    return rankValidatedCatalog(rawSongs, options).songs;
+}
+
+export function rankValidatedCatalog(rawSongs, options) {
+    const validation = validateEditions(rawSongs, options);
+    const effectiveAllTimeYear = validation.latest;
     const calculateScoreForYear = (rank) => {
         if (rank !== null && rank !== undefined && rank > 0 && rank <= 2000) {
             return 2001 - rank;
@@ -66,14 +87,14 @@ export function calculateRankings(rawSongs) {
     });
 
     // Merge back
-    return scoredSongs.map(song => {
+    const songs = scoredSongs.map(song => {
         const { previousTotalScore, ...rest } = song;
         return {
             ...rest,
             previousAllTimeRank: prevRankMap.get(song.id)
         };
     });
-
+    return { songs, validation };
 }
 
 export async function fetchRankings() {
@@ -83,7 +104,7 @@ export async function fetchRankings() {
     const params = new URLSearchParams({
       action: 'parse',
       page: PAGE_TITLE,
-      prop: 'text',
+      prop: 'text|revid',
       format: 'json',
       origin: '*'
     });
@@ -102,7 +123,16 @@ export async function fetchRankings() {
       throw new Error("Invalid Wikipedia response structure");
     }
 
-    const htmlContent = data.parse.text['*'];
+    if (!Number.isSafeInteger(data.parse.revid) || data.parse.revid <= 0) throw new Error('Missing Wikipedia revision');
+    try {
+      return { songs: parseRankings(data.parse.text['*']), revision: data.parse.revid };
+    } catch (error) {
+      error.revision = data.parse.revid;
+      throw error;
+    }
+}
+
+export function parseRankings(htmlContent) {
 
     // Find the right table
     // Strategy: Split by <table>...</table>, count max <th> or cells looking like years
@@ -132,8 +162,7 @@ export async function fetchRankings() {
     }
 
     if (targetTableRows.length === 0) {
-        console.error("No suitable table found");
-        return [];
+        throw new Error('Wikipedia table not found');
     }
 
     // Process Rows
@@ -183,7 +212,7 @@ export async function fetchRankings() {
                 let y = parseInt(yearMatch[1]);
                 if (y < 100) y = y >= 90 ? 1900 + y : 2000 + y;
 
-                if (y >= 1999 && y <= 2030) {
+                if (y >= 1999 && y <= new Date().getUTCFullYear() + 1) {
                     yearColumnMap[idx] = y.toString();
                 }
             }
@@ -233,11 +262,12 @@ export async function fetchRankings() {
             const year = yearColumnMap[colIdx];
             const val = cleanCell(cells[colIdx] || '');
 
-            const num = parseInt(val.replace(/\./g, ''));
-            if (!isNaN(num) && num > 0) {
+            if (/^(?:\d{1,4}|\d\.\d{3})$/.test(val)) {
+                const num = Number(val.replace('.', ''));
                 rankings[year] = num;
                 hasData = true;
             } else {
+                if (/\d/.test(val)) throw new Error('Unrecognized ranking in ' + year);
                 rankings[year] = null;
             }
         });
