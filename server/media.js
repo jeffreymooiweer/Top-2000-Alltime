@@ -1,26 +1,33 @@
 import { readCache, writeCache } from './cache.js';
 
+const freshFeed = 'news_feed_json';
+const reserveFeed = 'news:last-good:v1';
+
+function validFeed(items) {
+  return Array.isArray(items) && items.length > 0 && items.every(item =>
+    typeof item.title === 'string' && item.title.trim() && typeof item.link === 'string' && /^https?:\/\//i.test(item.link));
+}
+
 export async function handleNews(corsHeaders) {
-  const CACHE_KEY = 'news_feed_json';
-  const CACHE_TTL = 900; // 15 minutes
-
-  // 1. Try Cache
-  const cached = await readCache(CACHE_KEY);
-  if (cached) {
-    return new Response(JSON.stringify(cached), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
-    });
+  const reply = (items, state) => Response.json(items, { headers: { ...corsHeaders, 'X-Cache': state } });
+  const cached = await readCache(freshFeed);
+  if (validFeed(cached)) return reply(cached, 'HIT');
+  try {
+    const response = await fetch('https://www.nporadio2.nl/nieuws/rss', { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('RSS unavailable');
+    const result = parseNews(await response.text());
+    if (!validFeed(result)) throw new Error('No usable RSS items');
+    await Promise.all([writeCache(freshFeed, result, 900), writeCache(reserveFeed, result, 30 * 86400)]);
+    return reply(result, 'MISS');
+  } catch (error) {
+    const previous = await readCache(reserveFeed);
+    if (validFeed(previous)) return reply(previous, 'STALE');
+    throw error;
   }
+}
 
-  // 2. Fetch RSS
-  const FEED_URL = 'https://www.nporadio2.nl/nieuws/rss';
-  const response = await fetch(FEED_URL, { signal: AbortSignal.timeout(8000) });
-  if (!response.ok) {
-    throw new Error('Failed to fetch RSS feed');
-  }
-  const xml = await response.text();
-
-  // 3. Parse XML (Simple Regex Approach)
+export function parseNews(xml) {
+  if (!/<rss\b/i.test(xml) || !/<\/channel>\s*<\/rss>\s*$/i.test(xml)) return [];
   const items = [];
   const itemRegex = /<item>([\s\S]*?)<\/item>/g;
   let match;
@@ -61,7 +68,7 @@ export async function handleNews(corsHeaders) {
 
     // Filter logic (Top 2000 related)
     const fullText = `${title} ${description} ${category}`.toLowerCase();
-    if (fullText.includes('top 2000') || fullText.includes('top2000')) {
+    if (title && /^https?:\/\//i.test(link) && (fullText.includes('top 2000') || fullText.includes('top2000'))) {
        items.push({
         title,
         link,
@@ -72,14 +79,7 @@ export async function handleNews(corsHeaders) {
     }
   }
 
-  const result = items.slice(0, 3); // Limit to 3
-
-  // 4. Store in Cache
-  await writeCache(CACHE_KEY, result, CACHE_TTL);
-
-  return new Response(JSON.stringify(result), {
-    headers: { ...corsHeaders, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
-  });
+  return items.slice(0, 3);
 }
 
 export async function handleAnalyze(artist, title, env, corsHeaders) {

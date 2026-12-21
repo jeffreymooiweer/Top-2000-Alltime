@@ -58,28 +58,29 @@ test('direct links give real chart data, canonicals, breadcrumbs and navigation 
   assert.match(overall, /data-chart-year="all-time"/);
   assert.match(overall, /popovertarget="site-drawer"/);
   assert.match((await fetchPage('/top-2000/2025','q=Queen')).headers.get('X-Robots-Tag'), /noindex/);
-  const upcoming = await (await fetchPage('/top-2000/2026')).text();
-  if (!archive.editions.has('2026')) {
-    assert.match(upcoming,/14 december/);
-    assert.match(upcoming, /pagina\/2"/);
-    const lastPage = await (await fetchPage('/top-2000/2026/pagina/20')).text();
-    assert.match(lastPage, /<td>2\.000<\/td><td>Touch Me<\/td><td>The Doors<\/td>/);
-    assert.equal((await fetchPage('/top-2000/2026/pagina/21')).status, 404);
-    const filtered = await fetchPage('/top-2000/2026', 'q=Jolene');
-    assert.match(filtered.headers.get('X-Robots-Tag'), /noindex/);
-    assert.match(await filtered.text(), /<td>10<\/td><td>Jolene<\/td><td>Dolly Parton<\/td>/);
-  }
+  const latest = await (await fetchPage('/top-2000/2026')).text();
+  assert.match(latest, /data-chart-year="2026"/);
+  assert.match(latest, /\/top-2000\/2026\/pagina\/2"/);
 });
 
-test('partial editions are never published as complete and the same URL switches to the complete chart', async () => {
-  const incomplete = buildArchive(archive.rows.map(s => ({ ...s,rankings:{...s.rankings,2026:s.rankings['2025']===2000 ? null : s.rankings['2025']} })));
-  assert.equal(incomplete.editions.has('2026'),false);
-  assert.equal(compareFirstEdition(incomplete).latest, archive.latest);
-  const complete = buildArchive(archive.rows.map(s => ({ ...s,rankings:{...s.rankings,2026:s.rankings['2025']} })));
-  assert.equal(complete.editions.get('2026').length,2000);
-  assert.equal(compareFirstEdition(complete).latest, '2026');
-  const result = await archiveResponse('/top-2000/2026',new URLSearchParams(),complete);
-  assert.match(await result.text(),/\/top-2000\/2026\/pagina\/2"/);
+test('an incomplete archive uses the official chart until all 2000 positions are linked', async () => {
+  const prior = buildArchive(archive.rows.map(s => ({
+    ...s, rankings: { ...s.rankings, 2026: s.rankings[2026] === 2000 ? null : s.rankings[2026] },
+  })));
+  assert.equal(prior.editions.has('2026'), false);
+  assert.equal(compareFirstEdition(prior).latest, '2025');
+  const fallback = (page, query = '') => archiveResponse('/top-2000/2026' + page, new URLSearchParams(query), prior);
+  const upcoming = await (await fallback('')).text();
+  assert.match(upcoming, /14 december/);
+  assert.match(upcoming, /pagina\/2"/);
+  const last = await (await fallback('/pagina/20')).text();
+  assert.match(last, /<td>2\.000<\/td><td>Touch Me<\/td><td>The Doors<\/td>/);
+  assert.equal((await fallback('/pagina/21')).status, 404);
+  const filtered = await fallback('', 'q=Jolene');
+  assert.match(filtered.headers.get('X-Robots-Tag'), /noindex/);
+  assert.match(await filtered.text(), /<td>10<\/td><td>Jolene<\/td><td>Dolly Parton<\/td>/);
+  assert.equal(archive.editions.get('2026').length, 2000);
+  assert.equal(compareFirstEdition(archive).latest, '2026');
 });
 
 test('the first edition and its shareable comparison use complete charts and distinct canonical URLs', async () => {

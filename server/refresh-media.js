@@ -101,7 +101,9 @@ async function refresh(songs, deadline) {
     const missing = items.filter(([key]) => {
       const row = rowFor(key);
       return !row || ((!row[1] || !row[2]) && day - row[3] >= 7);
-    }).sort(([a],[b]) => (rowFor(a)?.[3] ?? -1) - (rowFor(b)?.[3] ?? -1));
+    }).sort(([a, first], [b, second]) =>
+      Number(!second.previousAllTimeRank) - Number(!first.previousAllTimeRank) ||
+      (rowFor(a)?.[3] ?? -1) - (rowFor(b)?.[3] ?? -1));
     for (const [key, song] of missing.slice(0, 7)) {
       if (!available() || !await paceApple()) break;
       const track = await searchApple(song, signal());
